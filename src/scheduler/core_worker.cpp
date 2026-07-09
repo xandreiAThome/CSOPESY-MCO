@@ -65,7 +65,7 @@ void CoreWorker::executeProcess(std::shared_ptr<Process> process) {
   }
 
   if (process->hasFinished()) {
-    process->setCpuCore(-2);
+    process->setCpuCore(Process::CORE_FINISHED);
     GlobalScheduler::get().markFinished(process);
   }
 }

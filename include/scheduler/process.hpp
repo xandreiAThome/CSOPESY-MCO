@@ -12,6 +12,9 @@
 
 class Process {
 public:
+    static constexpr int CORE_UNASSIGNED = -1;
+    static constexpr int CORE_FINISHED   = -2;
+
     enum ProcessState {
         READY,
         WAITING,

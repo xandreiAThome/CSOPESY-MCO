@@ -287,9 +287,9 @@ void GlobalScheduler::writeProcessInfo(
 
   out << "Name: " << process->getName() << " | Core: ";
 
-  if (coreId == -1) {
+  if (coreId == Process::CORE_UNASSIGNED) {
     out << "N/A";
-  } else if (coreId == -2) {
+  } else if (coreId == Process::CORE_FINISHED) {
     out << "Finished";
   } else {
     out << coreId;
