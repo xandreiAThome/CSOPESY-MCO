@@ -3,7 +3,11 @@
 #include "scheduler/fcfsscheduler.hpp"
 #include "scheduler/rrscheduler.hpp"
 #include "scheduler/process_factory.hpp"
+#include "memory/memory_manager.hpp"
 #include <fstream>
+#include <iomanip>
+#include <ctime>
+#include <chrono>
 #include <sstream>
 #include <filesystem>
 #include "random_utils.hpp"
@@ -123,6 +127,8 @@ void GlobalScheduler::markRunning(std::shared_ptr<Process> process) {
 }
 
 void GlobalScheduler::markFinished(std::shared_ptr<Process> process) {
+  MemoryManager::get().release(process->getName());
+
   std::lock_guard<std::mutex> lock(mutex);
 
   std::string name = process->getName();
@@ -254,8 +260,9 @@ void GlobalScheduler::run() {
   while (Globals::get().running) {
     wakeReadyProcesses();
 
+    unsigned long long currentTick = Globals::get().cpuCycles.load();
+
     if (generateProcesses.load()) {
-      unsigned long long currentTick = Globals::get().cpuCycles.load();
       unsigned long long freq = Globals::get().batchProcessFreq;
 
       if (currentTick - lastGenerationTick >= freq) {
@@ -274,6 +281,21 @@ void GlobalScheduler::run() {
         addProcess(newProcess);
 
         lastGenerationTick = currentTick;
+      }
+    }
+
+    bool shouldWriteStamp = false;
+    if (generateProcesses.load()) {
+      shouldWriteStamp = true;
+    } else {
+      std::lock_guard<std::mutex> lock(mutex);
+      shouldWriteStamp = !readyProcesses.empty() || !waitingProcesses.empty() || !runningProcesses.empty();
+    }
+
+    if (shouldWriteStamp) {
+      if (currentTick - lastStampTick >= (unsigned long long)Globals::get().quantumCycles) {
+        writeMemoryStamp(++stampCounter);
+        lastStampTick = currentTick;
       }
     }
 
@@ -376,4 +398,38 @@ void GlobalScheduler::preempt(std::shared_ptr<Process> process, int coreId) {
     process->setState(Process::ProcessState::READY);
   }
   scheduler->enqueue(process, coreId);
+}
+
+void GlobalScheduler::requeueProcess(std::shared_ptr<Process> process, int coreId) {
+  {
+    std::lock_guard<std::mutex> lock(mutex);
+    std::string name = process->getName();
+    runningProcesses.erase(name);
+    readyProcesses[name] = process;
+    process->setState(Process::ProcessState::READY);
+  }
+  scheduler->enqueue(process, coreId);
+}
+
+void GlobalScheduler::writeMemoryStamp(int qq) {
+  std::filesystem::create_directories("memory_stamps");
+
+  std::ostringstream fname;
+  fname << "memory_stamps/memory_stamp_" << std::setw(2) << std::setfill('0') << qq << ".txt";
+
+  std::ofstream out(fname.str());
+  if (!out.is_open()) return;
+
+  auto now = std::chrono::system_clock::now();
+  std::time_t t = std::chrono::system_clock::to_time_t(now);
+  out << "Timestamp: " << std::put_time(std::localtime(&t), "(%m/%d/%Y %I:%M:%S%p)") << "\n\n";
+
+  auto &mm = MemoryManager::get();
+
+  out << "Number of processes in memory: " << mm.getProcessCount() << "\n\n";
+  out << "Total external fragmentation in KB: " << mm.getTotalExternalFragmentation() << "\n\n";
+
+  out << mm.visualize();
+
+  out.close();
 }

@@ -2,6 +2,7 @@
 #include "globals.hpp"
 #include "scheduler/global_scheduler.hpp"
 #include "scheduler/process.hpp"
+#include "memory/memory_manager.hpp"
 #include <memory>
 
 CoreWorker::CoreWorker(int coreId) : coreId(coreId) {}
@@ -14,6 +15,17 @@ void CoreWorker::run() {
     // wait idly until process is assigned
     if (process == nullptr) {
       sleep(1);
+      continue;
+    }
+
+    // Attempt memory allocation before executing
+    bool allocated = MemoryManager::get().allocate(
+        process->getName(), Globals::get().memPerProc);
+
+    if (!allocated) {
+      // Memory full — put process back at end of ready queue
+      GlobalScheduler::get().requeueProcess(process, coreId);
+      sleep(1);   // avoid busy-spin while memory is full
       continue;
     }
 

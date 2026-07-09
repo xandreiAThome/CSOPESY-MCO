@@ -29,6 +29,7 @@ public:
   void markRunning(std::shared_ptr<Process> process);
   void markFinished(std::shared_ptr<Process> process);
   void preempt(std::shared_ptr<Process> process, int coreId);
+  void requeueProcess(std::shared_ptr<Process> process, int coreId);
   std::string buildProcessReport();
   void printProcessReport();
   void writeProcessReportToFile();
@@ -63,4 +64,8 @@ private:
   ProcessCache createCacheFromProcess(const std::shared_ptr<Process> &process);
   bool processExistsNoLock(const std::string &pName);
   int generatePid();
+
+  unsigned long long lastStampTick = 0;
+  int stampCounter = 0;
+  void writeMemoryStamp(int qq);
 };
