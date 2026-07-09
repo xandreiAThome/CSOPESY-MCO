@@ -47,8 +47,10 @@ void CoreWorker::executeProcess(std::shared_ptr<Process> process) {
       return;
     }
 
-    if (delay >= 0) {
-        waitForTicks(delay + 1);  // Delay = 0 should execute an instruction per tick
+    if (delay == 0) {
+        waitForTicks(1);     // delay=0: one instruction per CPU cycle
+    } else if (delay > 0) {
+        waitForTicks(delay); // delay=N: wait exactly N cycles before next instruction
     }
 
     // Check quantum cycles after waiting

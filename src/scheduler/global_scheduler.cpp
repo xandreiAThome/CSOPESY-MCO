@@ -6,6 +6,7 @@
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include "random_utils.hpp"
 
 GlobalScheduler::GlobalScheduler(int cores)
     : scheduler(Globals::get().scheduler == SchedulerType::RR
@@ -194,7 +195,7 @@ void GlobalScheduler::createProcess(const std::string &name) {
 
   int minIns = Globals::get().minIns;
   int maxIns = Globals::get().maxIns;
-  int insCount = minIns + (std::rand() % (maxIns - minIns + 1));
+  int insCount = minIns + randInt(maxIns - minIns + 1);
 
   auto newProcess = ProcessFactory::createProcess(name, newPid, insCount);
   //auto newProcess = ProcessFactory::createFixedProcess(name, newPid);
@@ -265,7 +266,7 @@ void GlobalScheduler::run() {
 
         int minIns = Globals::get().minIns;
         int maxIns = Globals::get().maxIns;
-        int insCount = minIns + (std::rand() % (maxIns - minIns + 1));
+        int insCount = minIns + randInt(maxIns - minIns + 1);
 
         auto newProcess = ProcessFactory::createProcess(name, newPid, insCount);
         //auto newProcess = ProcessFactory::createFixedProcess(name, newPid);

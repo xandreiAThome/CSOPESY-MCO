@@ -8,7 +8,7 @@
 #include "commands/subtract_command.hpp"
 #include "commands/for_command.hpp"
 
-#include <cstdlib>
+#include "random_utils.hpp"
 
 std::shared_ptr<Process>
 ProcessFactory::createProcess(const std::string &processName, int processId,
@@ -34,7 +34,7 @@ void ProcessFactory::generateRandomCommands(
     while (static_cast<int>(finalCommands.size()) < numInstructions) {
         std::shared_ptr<ICommand> rawCommand;
 
-        if (std::rand() % 100 < 15) {
+        if (randInt(100) < 15) {
             rawCommand = generateRandomForLoop(1);
         }
         else {
@@ -107,15 +107,15 @@ ProcessFactory::expandCommands(
 
 std::shared_ptr<ICommand>
 ProcessFactory::generateRandomBasicCommand() {
-    int commandType = std::rand() % 5;  // Randmoly select non-for command type
+    int commandType = randInt(5);  // Randomly select non-for command type
     std::string varName = randomVariableName();
 
     // helper function for 50/50 variable or literal operand
     auto randomOp = []() -> Operand {
-        if (std::rand() % 2 == 0) {
+        if (randInt(2) == 0) {
             return Operand::variable(randomVariableName());
         }
-        return Operand::value(static_cast<uint16_t>(std::rand() % 100));
+        return Operand::value(static_cast<uint16_t>(randInt(100)));
         };
 
     switch (commandType) {
@@ -125,7 +125,7 @@ ProcessFactory::generateRandomBasicCommand() {
     case 1:
         return std::make_shared<DeclareCommand>(
             varName,
-            static_cast<uint16_t>(std::rand() % 100)
+            static_cast<uint16_t>(randInt(100))
         );
 
     case 2:
@@ -144,7 +144,7 @@ ProcessFactory::generateRandomBasicCommand() {
 
     case 4:
         return std::make_shared<SleepCommand>(
-            static_cast<uint8_t>(1 + (std::rand() % 10))
+            static_cast<uint8_t>(1 + randInt(10))
         );
 
     default:
@@ -164,7 +164,7 @@ ProcessFactory::generateRandomCommandBlock(
     int remaining = numInstructions;
 
     while (remaining > 0) {
-        if (currentForDepth < MAX_DEPTH && std::rand() % 100 < 15) {
+        if (currentForDepth < MAX_DEPTH && randInt(100) < 15) {
             block.push_back(generateRandomForLoop(currentForDepth + 1));
         }
         else {
@@ -179,8 +179,8 @@ ProcessFactory::generateRandomCommandBlock(
 
 std::shared_ptr<ICommand>
 ProcessFactory::generateRandomForLoop(int currentForDepth) {
-    int innerInstructionsCount = 1 + (std::rand() % 3);
-    int repeats = 2 + (std::rand() % 4);
+    int innerInstructionsCount = 1 + randInt(3);
+    int repeats = 2 + randInt(4);
 
     auto innerBlock = generateRandomCommandBlock(
         innerInstructionsCount,
@@ -192,7 +192,7 @@ ProcessFactory::generateRandomForLoop(int currentForDepth) {
 
 
 std::string ProcessFactory::randomVariableName() {
-  return "var_" + std::to_string(std::rand() % 10);
+  return "var_" + std::to_string(randInt(10));
 }
 
 std::shared_ptr<Process> ProcessFactory::createFixedProcess(
