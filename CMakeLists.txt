@@ -23,7 +23,9 @@ add_executable(csopesy
   src/commands/add_command.cpp
   src/commands/subtract_command.cpp
   src/commands/sleep_command.cpp
- "src/commands/for_command.cpp"
+  "src/commands/for_command.cpp"
+  include/memory/memory_manager.hpp
+  src/memory/memory_manager.cpp
 )
 
 target_compile_features(csopesy PRIVATE cxx_std_20)

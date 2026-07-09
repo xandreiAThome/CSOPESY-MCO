@@ -1,4 +1,5 @@
 #include "globals.hpp"
+#include "memory/memory_manager.hpp"
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -116,6 +117,8 @@ bool Globals::init() {
     std::cout << "Invalid settings values in config.txt\n";
     return false;
   }
+
+  MemoryManager::get().init(maxOverallMem, memPerFrame, memPerProc);
 
   return true;
 }
