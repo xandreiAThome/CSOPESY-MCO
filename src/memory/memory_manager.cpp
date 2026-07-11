@@ -156,14 +156,16 @@ std::string MemoryManager::visualize() {
 
   // 3. Generate top-down visualization
   std::ostringstream ss;
-  ss << "----end = " << totalMemory << "\n\n";
+  ss << "----end = " << totalMemory << "\n";
 
   for (size_t i = 0; i < boundaries.size(); ++i) {
     size_t addr = boundaries[i];
     if (addr == 0) {
       ss << "---start = 0\n";
     } else {
-      ss << addr;
+      if (addr != totalMemory) {
+        ss << addr << "\n";
+      }
 
       size_t nextAddr = boundaries[i + 1];
       std::string occupiedBy = "";
@@ -176,9 +178,9 @@ std::string MemoryManager::visualize() {
       }
 
       if (!occupiedBy.empty()) {
-        ss << "\n\n" << occupiedBy << "\n\n";
+        ss << "\n" << occupiedBy << "\n\n";
       } else {
-        ss << "\n\n";
+        ss << "\n";
         if (nextAddr > 0) {
           ss << "\n";
         }
