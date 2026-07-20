@@ -294,7 +294,8 @@ void GlobalScheduler::run() {
 
     if (shouldWriteStamp) {
       if (currentTick - lastStampTick >= (unsigned long long)Globals::get().quantumCycles) {
-        writeMemoryStamp(++stampCounter);
+        stampCounter += Globals::get().quantumCycles;
+        writeMemoryStamp(stampCounter);
         lastStampTick = currentTick;
       }
     }
