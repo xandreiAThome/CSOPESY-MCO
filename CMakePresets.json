@@ -10,7 +10,6 @@
     {
       "name": "windows-base",
       "hidden": true,
-      "generator": "Visual Studio 18 2026",
       "binaryDir": "${sourceDir}/build/${presetName}"
     },
     {
@@ -33,15 +32,31 @@
     },
     {
       "name": "windows-debug",
-      "displayName": "Windows Debug",
-      "description": "Debug build for Visual Studio",
-      "inherits": "windows-base"
+      "displayName": "Windows Debug (VS 2026)",
+      "description": "Debug build for Visual Studio 2026 (v18)",
+      "inherits": "windows-base",
+      "generator": "Visual Studio 18 2026"
     },
     {
       "name": "windows-release",
-      "displayName": "Windows Release",
-      "description": "Release build for Visual Studio",
-      "inherits": "windows-base"
+      "displayName": "Windows Release (VS 2026)",
+      "description": "Release build for Visual Studio 2026 (v18)",
+      "inherits": "windows-base",
+      "generator": "Visual Studio 18 2026"
+    },
+    {
+      "name": "windows-2022-debug",
+      "displayName": "Windows Debug (VS 2022)",
+      "description": "Debug build for Visual Studio 2022 (v17)",
+      "inherits": "windows-base",
+      "generator": "Visual Studio 17 2022"
+    },
+    {
+      "name": "windows-2022-release",
+      "displayName": "Windows Release (VS 2022)",
+      "description": "Release build for Visual Studio 2022 (v17)",
+      "inherits": "windows-base",
+      "generator": "Visual Studio 17 2022"
     }
   ],
   "buildPresets": [
@@ -61,6 +76,16 @@
     {
       "name": "windows-release",
       "configurePreset": "windows-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-2022-debug",
+      "configurePreset": "windows-2022-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-2022-release",
+      "configurePreset": "windows-2022-release",
       "configuration": "Release"
     }
   ]

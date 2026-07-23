@@ -118,7 +118,15 @@ bool Globals::init() {
     return false;
   }
 
-  MemoryManager::get().init(maxOverallMem, memPerFrame, memPerProc);
+  // Optional allocator selection. Defaults to paging on this branch; set
+  // `mem-allocator flat` in config.txt to use the flat memory model instead.
+  IMemoryAllocator::MemoryAllocatorType allocType = IMemoryAllocator::PAGING;
+  auto allocIt = configs.find("mem-allocator");
+  if (allocIt != configs.end() && allocIt->second == "flat") {
+    allocType = IMemoryAllocator::FLAT_MEMORY_ALLOCATOR;
+  }
+
+  MemoryManager::get().init(maxOverallMem, memPerFrame, memPerProc, allocType);
 
   return true;
 }

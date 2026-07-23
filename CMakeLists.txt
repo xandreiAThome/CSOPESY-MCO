@@ -24,8 +24,13 @@ add_executable(csopesy
   src/commands/subtract_command.cpp
   src/commands/sleep_command.cpp
   "src/commands/for_command.cpp"
+  include/memory/imemory_allocator.hpp
   include/memory/memory_manager.hpp
   src/memory/memory_manager.cpp
+  include/memory/flat_memory_allocator.hpp
+  src/memory/flat_memory_allocator.cpp
+  include/memory/paging_allocator.hpp
+  src/memory/paging_allocator.cpp
 )
 
 target_compile_features(csopesy PRIVATE cxx_std_20)

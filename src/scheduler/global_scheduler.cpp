@@ -425,12 +425,15 @@ void GlobalScheduler::writeMemoryStamp(int qq) {
   std::time_t t = std::chrono::system_clock::to_time_t(now);
   out << "Timestamp: " << std::put_time(std::localtime(&t), "(%m/%d/%Y %I:%M:%S%p)") << "\n\n";
 
-  auto &mm = MemoryManager::get();
+  auto snap = MemoryManager::get().snapshot();
 
-  out << "Number of processes in memory: " << mm.getProcessCount() << "\n\n";
-  out << "Total external fragmentation in KB: " << mm.getTotalExternalFragmentation() << "\n\n";
+  out << "Number of processes in memory: " << snap.processCount << "\n\n";
+  out << "Total external fragmentation in KB: " << snap.externalFragmentation << "\n\n";
 
-  out << mm.visualize();
+  out << "Number of pages paged in: " << snap.numPagedIn << "\n";
+  out << "Number of pages paged out: " << snap.numPagedOut << "\n\n";
+
+  out << snap.visualization;
 
   out.close();
 }
