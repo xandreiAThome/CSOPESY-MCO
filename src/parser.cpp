@@ -56,10 +56,69 @@ ParsedCommand Parser::parseCommand(std::string_view input) {
       return ParsedCommand{};
     }
 
-    if ((token == "-s" || token == "-r") && readNext(stream, command.target) &&
+    if (token == "-r" && readNext(stream, command.target) &&
         hasNoMoreTokens(stream)) {
-      command.screenType =
-          token == "-s" ? ScreenCommandType::CREATE : ScreenCommandType::RESUME;
+      command.screenType = ScreenCommandType::RESUME;
+      return command;
+    }
+
+    if (token == "-s") {
+      if (!readNext(stream, command.target)) {
+        return ParsedCommand{};
+      }
+      // MO2: optional memory size argument
+      std::string memToken;
+      if (readNext(stream, memToken)) {
+        try {
+          command.memorySize = static_cast<uint32_t>(std::stoul(memToken));
+        } catch (...) {
+          return ParsedCommand{};
+        }
+        if (!hasNoMoreTokens(stream)) {
+          return ParsedCommand{};
+        }
+      }
+      command.screenType = ScreenCommandType::CREATE;
+      return command;
+    }
+
+    if (token == "-c") {
+      // screen -c <name> <memsize> "<instructions>"
+      if (!readNext(stream, command.target)) {
+        return ParsedCommand{};
+      }
+      std::string memToken;
+      if (!readNext(stream, memToken)) {
+        return ParsedCommand{};
+      }
+      try {
+        command.memorySize = static_cast<uint32_t>(std::stoul(memToken));
+      } catch (...) {
+        return ParsedCommand{};
+      }
+
+      // Extract the rest as the instruction string (inside quotes)
+      std::string rest;
+      std::getline(stream, rest);
+
+      // Trim leading whitespace
+      size_t start = rest.find_first_not_of(" \t");
+      if (start == std::string::npos) {
+        return ParsedCommand{};
+      }
+      rest = rest.substr(start);
+
+      // Strip surrounding quotes if present
+      if (rest.size() >= 2 && rest.front() == '"' && rest.back() == '"') {
+        rest = rest.substr(1, rest.size() - 2);
+      }
+
+      if (rest.empty()) {
+        return ParsedCommand{};
+      }
+
+      command.instructionString = rest;
+      command.screenType = ScreenCommandType::CREATE_WITH_INSTRUCTIONS;
       return command;
     }
 

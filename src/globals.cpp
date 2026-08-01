@@ -72,7 +72,7 @@ bool Globals::init() {
   std::vector<std::string> requiredKeys = {
       "num-cpu",       "scheduler",   "quantum-cycles", "batch-process-freq",
       "min-ins",       "max-ins",     "delay-per-exec", "max-overall-mem",
-      "mem-per-frame", "mem-per-proc"};
+      "mem-per-frame", "min-mem-per-proc", "max-mem-per-proc"};
 
   for (const auto &rKey : requiredKeys) {
     if (configs.find(rKey) == configs.end()) {
@@ -99,7 +99,8 @@ bool Globals::init() {
     delayPerExec = std::stoi(configs["delay-per-exec"]);
     maxOverallMem = std::stoull(configs["max-overall-mem"]);
     memPerFrame = std::stoull((configs["mem-per-frame"]));
-    memPerProc = std::stoull(configs["mem-per-proc"]);
+    minMemPerProc = std::stoull(configs["min-mem-per-proc"]);
+    maxMemPerProc = std::stoull(configs["max-mem-per-proc"]);
   } catch (const std::exception &) {
     std::cout << "Invalid numeric setting in config.txt\n";
     return false;
@@ -113,12 +114,12 @@ bool Globals::init() {
       batchProcessFreq > MAX_VALUE || minIns < 1 || minIns > MAX_VALUE ||
       maxIns < 1 || maxIns > MAX_VALUE || minIns > maxIns || delayPerExec < 0 ||
       delayPerExec > MAX_VALUE || maxOverallMem == 0 || memPerFrame == 0 ||
-      memPerProc == 0) {
+      minMemPerProc == 0 || maxMemPerProc == 0 || minMemPerProc > maxMemPerProc) {
     std::cout << "Invalid settings values in config.txt\n";
     return false;
   }
 
-  MemoryManager::get().init(maxOverallMem, memPerFrame, memPerProc);
+  MemoryManager::get().init(maxOverallMem, memPerFrame, minMemPerProc);
 
   return true;
 }

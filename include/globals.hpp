@@ -15,7 +15,8 @@ struct Globals {
   int delayPerExec;
   size_t maxOverallMem;
   size_t memPerFrame;
-  size_t memPerProc;
+  size_t minMemPerProc;
+  size_t maxMemPerProc;
 
   std::atomic<bool> running{true};
 

@@ -26,6 +26,7 @@ add_executable(csopesy
   "src/commands/for_command.cpp"
   include/memory/memory_manager.hpp
   src/memory/memory_manager.cpp
+  src/memory/backing_store.cpp
 )
 
 target_compile_features(csopesy PRIVATE cxx_std_20)
