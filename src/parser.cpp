@@ -96,6 +96,13 @@ ParsedCommand Parser::parseCommand(std::string_view input) {
     return command;
   }
 
+  if (token == "vmstat") {
+    if (hasNoMoreTokens(stream)) {
+      command.type = ConsoleCommandType::VMSTAT;
+    }
+    return command;
+  }
+
   if (token == "clear") {
     if (hasNoMoreTokens(stream)) {
       command.type = ConsoleCommandType::CLEAR;

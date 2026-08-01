@@ -1,9 +1,20 @@
 #include "scheduler/process.hpp"
 #include "globals.hpp"
+#include <chrono>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
 
-Process::Process(const std::string& processName, int processId, int numInstructions)
+Process::Process(const std::string& processName, int processId, int numInstructions,
+                 uint32_t memorySize)
     : name(processName), id(processId), totalInstructions(numInstructions),
-    processState(static_cast<int>(ProcessState::READY)) {
+    processState(static_cast<int>(ProcessState::READY)),
+    memorySize(memorySize) {
+    if (memorySize > 0) {
+        auto& globals = Globals::get();
+        numPages = memorySize / globals.memPerFrame;
+        if (numPages == 0) numPages = 1;
+    }
 }
 
 void Process::executeInstruction() {
@@ -79,6 +90,10 @@ void Process::setArrivalTime(unsigned long long newTime) {
 }
 
 void Process::setVariable(const std::string& name, uint16_t value) {
+    // MO2: Enforce 32-variable symbol table limit
+    if (variables.find(name) == variables.end() && variables.size() >= MAX_VARIABLES) {
+        return; // Silently ignore per spec
+    }
     variables[name] = value;
 }
 
@@ -95,4 +110,39 @@ void Process::sleep(uint8_t ticks) {
 bool Process::isReadyToWake() const {
     return static_cast<ProcessState>(processState.load()) == ProcessState::WAITING
         && Globals::get().cpuCycles >= wakeUpTick.load();
+}
+
+// MO2: Memory model getters
+uint32_t Process::getMemorySize() const {
+    return memorySize;
+}
+
+uint32_t Process::getNumPages() const {
+    return numPages;
+}
+
+// MO2: Access violation
+void Process::setAccessViolation(const std::string& hexAddr) {
+    accessViolation = true;
+    violationAddress = hexAddr;
+
+    auto now = std::chrono::system_clock::now();
+    std::time_t t = std::chrono::system_clock::to_time_t(now);
+    std::ostringstream oss;
+    oss << std::put_time(std::localtime(&t), "%H:%M:%S");
+    violationTimestamp = oss.str();
+
+    processState.store(static_cast<int>(ProcessState::FINISHED));
+}
+
+bool Process::hasAccessViolation() const {
+    return accessViolation;
+}
+
+std::string Process::getViolationAddress() const {
+    return violationAddress;
+}
+
+std::string Process::getViolationTimestamp() const {
+    return violationTimestamp;
 }

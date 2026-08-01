@@ -14,6 +14,7 @@ void CoreWorker::run() {
 
     // wait idly until process is assigned
     if (process == nullptr) {
+      GlobalScheduler::get().getCoreStats(coreId).idleTicks.fetch_add(1);
       sleep(1);
       continue;
     }
@@ -53,6 +54,7 @@ void CoreWorker::executeProcess(std::shared_ptr<Process> process) {
 
   while (!process->hasFinished() && isRunning() && Globals::get().running) {
     process->executeInstruction();
+    GlobalScheduler::get().getCoreStats(coreId).activeTicks.fetch_add(1);
 
     if (process->getState() == Process::WAITING) {
       GlobalScheduler::get().markWaiting(process);

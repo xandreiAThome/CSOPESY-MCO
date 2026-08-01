@@ -15,6 +15,10 @@ public:
     static constexpr int CORE_UNASSIGNED = -1;
     static constexpr int CORE_FINISHED   = -2;
 
+    // MO2: Symbol table constraints
+    static constexpr int MAX_VARIABLES = 32;
+    static constexpr int SYMBOL_TABLE_SIZE_BYTES = 64;
+
     enum ProcessState {
         READY,
         WAITING,
@@ -22,7 +26,8 @@ public:
         FINISHED
     };
 
-    Process(const std::string& processName, int processId, int numInstructions);
+    Process(const std::string& processName, int processId, int numInstructions,
+            uint32_t memorySize = 0);
 
     void executeInstruction();
     int getRemainingInstructions() const;
@@ -36,6 +41,16 @@ public:
     ProcessState getState() const;
     unsigned long long getWakeUpTick() const;
     std::vector<std::string> getLogs() const;
+
+    // MO2: Memory model
+    uint32_t getMemorySize() const;
+    uint32_t getNumPages() const;
+
+    // MO2: Access violation
+    void setAccessViolation(const std::string& hexAddr);
+    bool hasAccessViolation() const;
+    std::string getViolationAddress() const;
+    std::string getViolationTimestamp() const;
 
     void addCommand(std::shared_ptr<ICommand> command);
     void setState(ProcessState newState);
@@ -60,5 +75,14 @@ private:
     std::vector<std::string> logs;
     mutable std::mutex logsMutex;
     std::atomic<unsigned long long> wakeUpTick{ ~0ULL };
+
+    // MO2: Memory model
+    uint32_t memorySize = 0;
+    uint32_t numPages = 0;
+
+    // MO2: Access violation tracking
+    bool accessViolation = false;
+    std::string violationAddress;
+    std::string violationTimestamp;
 };
 

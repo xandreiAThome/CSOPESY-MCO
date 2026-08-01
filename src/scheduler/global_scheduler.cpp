@@ -16,7 +16,8 @@ GlobalScheduler::GlobalScheduler(int cores)
     : scheduler(Globals::get().scheduler == SchedulerType::RR
                   ? std::unique_ptr<IScheduler>(std::make_unique<RRScheduler>(cores))
                   : std::unique_ptr<IScheduler>(std::make_unique<FCFSScheduler>(cores))),
-      numCores(cores) {
+      numCores(cores),
+      coreStats(cores) {
   for (int i = 0; i < numCores; i++) {
     workers.push_back(std::make_unique<CoreWorker>(i));
   }
@@ -433,4 +434,29 @@ void GlobalScheduler::writeMemoryStamp(int qq) {
   out << mm.visualize();
 
   out.close();
+}
+
+// MO2: CPU tick stats for vmstat
+uint64_t GlobalScheduler::getTotalActiveTicks() const {
+  uint64_t total = 0;
+  for (const auto& cs : coreStats) {
+    total += cs.activeTicks.load();
+  }
+  return total;
+}
+
+uint64_t GlobalScheduler::getTotalIdleTicks() const {
+  uint64_t total = 0;
+  for (const auto& cs : coreStats) {
+    total += cs.idleTicks.load();
+  }
+  return total;
+}
+
+uint64_t GlobalScheduler::getTotalCpuTicks() const {
+  return getTotalActiveTicks() + getTotalIdleTicks();
+}
+
+CoreStats& GlobalScheduler::getCoreStats(int coreId) {
+  return coreStats[coreId];
 }

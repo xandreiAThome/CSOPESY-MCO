@@ -8,7 +8,9 @@ enum CommandType {
 	ADD,
 	SUBTRACT,
 	SLEEP,
-	FOR
+	FOR,
+	READ,
+	WRITE
 };
 
 class ICommand {

@@ -12,6 +12,7 @@ enum class ConsoleCommandType {
   CLEAR,
   SCREEN,
   PROCESS_SMI,
+  VMSTAT,
   UNKNOWN,
 };
 

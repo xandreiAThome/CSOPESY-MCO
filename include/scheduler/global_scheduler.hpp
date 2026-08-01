@@ -14,6 +14,12 @@
 #include "scheduler/process.hpp"
 #include "scheduler/process_cache.hpp"
 
+// MO2: Per-core CPU tick tracking for vmstat
+struct CoreStats {
+    std::atomic<uint64_t> activeTicks{0};
+    std::atomic<uint64_t> idleTicks{0};
+};
+
 class GlobalScheduler : public IETThread {
 public:
   GlobalScheduler(int cores);
@@ -38,6 +44,12 @@ public:
   void wakeReadyProcesses();
   void stop();
   bool allWorkersFinished() const;
+
+  // MO2: CPU tick stats for vmstat
+  uint64_t getTotalActiveTicks() const;
+  uint64_t getTotalIdleTicks() const;
+  uint64_t getTotalCpuTicks() const;
+  CoreStats& getCoreStats(int coreId);
 
 private:
   std::map<std::string, std::shared_ptr<Process>> readyProcesses;
@@ -68,4 +80,7 @@ private:
   unsigned long long lastStampTick = 0;
   int stampCounter = 0;
   void writeMemoryStamp(int qq);
+
+  // MO2: Per-core tick tracking
+  std::vector<CoreStats> coreStats;
 };
