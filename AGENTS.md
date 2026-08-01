@@ -28,10 +28,17 @@ Single executable, no packages/libraries. Key modules:
 | Parser | `src/parser.cpp` / `include/parser.hpp` | Tokenizes input into `ParsedCommand` |
 | Globals | `src/globals.cpp` / `include/globals.hpp` | Singleton — config + `cpuCycles` tick counter |
 | GlobalScheduler | `src/scheduler/global_scheduler.cpp` / `include/scheduler/global_scheduler.hpp` | Singleton — manages cores, workers, queues, lifecycle |
-| FCFSScheduler | `src/scheduler/fcfsscheduler.cpp` / `include/scheduler/fcfsscheduler.hpp` | Per-core queue, implements `IScheduler` |
+| CoreWorker | `src/scheduler/core_worker.cpp` / `include/scheduler/core_worker.hpp` | Per-core execution loop, handles preemption, allocates memory |
+| FCFSScheduler | `src/scheduler/fcfsscheduler.cpp` / `include/scheduler/fcfsscheduler.hpp` | Per-core FCFS queue, implements `IScheduler` |
+| RRScheduler | `src/scheduler/rrscheduler.cpp` / `include/scheduler/rrscheduler.hpp` | Per-core RR queue, implements `IScheduler` |
 | Process | `include/scheduler/process.hpp` | State machine: READY/WAITING/RUNNING/FINISHED, variable map, logs |
+| ProcessCache | `include/scheduler/process_cache.hpp` | Header-only process lookup for the scheduler |
 | ProcessFactory | `src/scheduler/process_factory.cpp` / `include/scheduler/process_factory.hpp` | Generates random commands with nested FOR loops (depth ≤ 3) |
-| Commands | `src/commands/*`, `include/commands/*` | `ICommand` impls: Print, Declare, Add, Subtract, Sleep |
+| IETThread | `src/scheduler/ietthread.cpp` / `include/scheduler/ietthread.hpp` | Base thread class: `start()`/`stop()`, static `sleep(ms)` |
+| MemoryManager | `src/memory/memory_manager.cpp` / `include/memory/memory_manager.hpp` | Singleton first-fit allocator over a flat frame array |
+| Commands | `src/commands/*`, `include/commands/*` | `ICommand` impls: Print, Declare, Add, Subtract, Sleep, For |
+
+Design notes live in `md/` — especially `phase2-memory-allocator.md` (memory + RR), `spec_opesy.md` (full spec), and `codebase-bugs.md` / `codebase-bug-analysis.md` (known issues). Note: `README.md` is stale in places (it documents `scheduler-test`, but the parser accepts `scheduler-start`).
 
 ## CLI Commands
 
@@ -58,17 +65,21 @@ This repo uses OpenSpec for change management. Skills are registered in both `.o
 
 ```
 num-cpu 128
-scheduler "fcfs"        # or "rr" (only FCFS implemented)
+scheduler "fcfs"        # or "rr" — both implemented
 quantum-cycles 5
 batch-process-freq 10
 min-ins 100
 max-ins 100
 delay-per-exec 2
+max-overall-mem 16384   # memory parameters read by Globals::init
+mem-per-frame 16
+mem-per-proc 4096
 ```
 
 ## Notable Quirks
 
-- `std::rand()` is used without seeding — process instruction sequences are deterministic across runs.
+- RNG is per-thread `std::mt19937` seeded from `std::random_device` (`random_utils.hpp` → `randInt()`) — process instruction sequences are **not** deterministic across runs.
+- `MemoryManager` is a flat frame array (`frames[i]` = owner process name or `""`), not a paged allocator; `allocate` is first-fit and is called from `core_worker.cpp`, `release` from `global_scheduler.cpp`.
 - Tick thread runs at ~60fps (16ms sleep). All scheduler timing derives from `Globals::cpuCycles`.
 - `IETThread::sleep()` takes milliseconds, not ticks. Core workers busy-wait on `cpuCycles` for tick-based delays.
 - Default VS Code launch configs target individual file compilation (not the CMake target) — use CMake Tools extension or CLI instead.
