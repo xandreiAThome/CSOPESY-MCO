@@ -24,6 +24,9 @@ add_executable(csopesy
   src/commands/subtract_command.cpp
   src/commands/sleep_command.cpp
   "src/commands/for_command.cpp"
+  src/commands/read_command.cpp
+  src/commands/write_command.cpp
+  src/commands/command_parser.cpp
   include/memory/memory_manager.hpp
   src/memory/memory_manager.cpp
   src/memory/backing_store.cpp

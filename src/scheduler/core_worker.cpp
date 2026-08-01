@@ -20,7 +20,7 @@ void CoreWorker::run() {
     }
 
     // Attempt memory allocation before executing
-    // Use process's own memory size (MO2), fall back to minMemPerProc
+    // Use process's own memory size, fall back to minMemPerProc
     size_t procMem = process->getMemorySize();
     if (procMem == 0) procMem = Globals::get().minMemPerProc;
     bool allocated = MemoryManager::get().allocate(

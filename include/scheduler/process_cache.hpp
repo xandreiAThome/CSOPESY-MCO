@@ -9,4 +9,9 @@ struct ProcessCache {
   int executedInstructions;
   int totalInstructions;
   std::vector<std::string> logs;
+
+  // Access violation tracking
+  bool accessViolation = false;
+  std::string violationAddress;
+  std::string violationTimestamp;
 };

@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-// MO2: Backing store for demand paging
+// Backing store for demand paging
 // Represents the on-disk swap area as "csopesy-backing-store.txt"
 class BackingStore {
 public:

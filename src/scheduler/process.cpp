@@ -90,7 +90,7 @@ void Process::setArrivalTime(unsigned long long newTime) {
 }
 
 void Process::setVariable(const std::string& name, uint16_t value) {
-    // MO2: Enforce 32-variable symbol table limit
+    // Enforce 32-variable symbol table limit
     if (variables.find(name) == variables.end() && variables.size() >= MAX_VARIABLES) {
         return; // Silently ignore per spec
     }
@@ -112,7 +112,7 @@ bool Process::isReadyToWake() const {
         && Globals::get().cpuCycles >= wakeUpTick.load();
 }
 
-// MO2: Memory model getters
+// Memory model getters
 uint32_t Process::getMemorySize() const {
     return memorySize;
 }
@@ -121,7 +121,7 @@ uint32_t Process::getNumPages() const {
     return numPages;
 }
 
-// MO2: Access violation
+// Access violation
 void Process::setAccessViolation(const std::string& hexAddr) {
     accessViolation = true;
     violationAddress = hexAddr;

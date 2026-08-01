@@ -66,7 +66,7 @@ ParsedCommand Parser::parseCommand(std::string_view input) {
       if (!readNext(stream, command.target)) {
         return ParsedCommand{};
       }
-      // MO2: optional memory size argument
+      // optional memory size argument
       std::string memToken;
       if (readNext(stream, memToken)) {
         try {
@@ -83,42 +83,69 @@ ParsedCommand Parser::parseCommand(std::string_view input) {
     }
 
     if (token == "-c") {
-      // screen -c <name> <memsize> "<instructions>"
-      if (!readNext(stream, command.target)) {
-        return ParsedCommand{};
-      }
-      std::string memToken;
-      if (!readNext(stream, memToken)) {
-        return ParsedCommand{};
-      }
-      try {
-        command.memorySize = static_cast<uint32_t>(std::stoul(memToken));
-      } catch (...) {
-        return ParsedCommand{};
-      }
-
-      // Extract the rest as the instruction string (inside quotes)
-      std::string rest;
-      std::getline(stream, rest);
-
-      // Trim leading whitespace
-      size_t start = rest.find_first_not_of(" \t");
-      if (start == std::string::npos) {
-        return ParsedCommand{};
-      }
-      rest = rest.substr(start);
-
-      // Strip surrounding quotes if present
-      if (rest.size() >= 2 && rest.front() == '"' && rest.back() == '"') {
-        rest = rest.substr(1, rest.size() - 2);
-      }
-
-      if (rest.empty()) {
-        return ParsedCommand{};
-      }
-
-      command.instructionString = rest;
+      // screen -c <name> [<memsize>] "<instructions>"
       command.screenType = ScreenCommandType::CREATE_WITH_INSTRUCTIONS;
+
+      if (!readNext(stream, command.target)) {
+        return command; // Handled by MainMenuState -> "invalid command"
+      }
+
+      std::string nextToken;
+      if (!readNext(stream, nextToken)) {
+        return command;
+      }
+
+      // Check if nextToken is numeric (memory size)
+      bool isNum = !nextToken.empty();
+      for (char c : nextToken) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) {
+          isNum = false;
+          break;
+        }
+      }
+
+      if (isNum) {
+        try {
+          command.memorySize = static_cast<uint32_t>(std::stoul(nextToken));
+        } catch (...) {
+          return command;
+        }
+
+        std::string rest;
+        std::getline(stream, rest);
+        size_t start = rest.find_first_not_of(" \t");
+        if (start != std::string::npos) {
+          rest = rest.substr(start);
+        } else {
+          rest.clear();
+        }
+
+        if (rest.size() >= 2 && rest.front() == '"' && rest.back() == '"') {
+          rest = rest.substr(1, rest.size() - 2);
+        }
+
+        command.instructionString = rest;
+      } else {
+        // nextToken is not a number, it's the start of the instruction string
+        std::string rest;
+        std::getline(stream, rest);
+        std::string fullInstr = nextToken;
+        if (!rest.empty()) {
+          fullInstr += rest;
+        }
+
+        size_t start = fullInstr.find_first_not_of(" \t");
+        if (start != std::string::npos) {
+          fullInstr = fullInstr.substr(start);
+        }
+
+        if (fullInstr.size() >= 2 && fullInstr.front() == '"' && fullInstr.back() == '"') {
+          fullInstr = fullInstr.substr(1, fullInstr.size() - 2);
+        }
+
+        command.instructionString = fullInstr;
+      }
+
       return command;
     }
 

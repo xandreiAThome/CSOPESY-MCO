@@ -193,7 +193,7 @@ bool GlobalScheduler::processExists(const std::string &pName) {
   return processExistsNoLock(pName);
 }
 
-void GlobalScheduler::createProcess(const std::string &name) {
+void GlobalScheduler::createProcess(const std::string &name, uint32_t memorySize) {
   if (processExists(name)) {
     return;
   }
@@ -204,8 +204,31 @@ void GlobalScheduler::createProcess(const std::string &name) {
   int maxIns = Globals::get().maxIns;
   int insCount = minIns + randInt(maxIns - minIns + 1);
 
+  if (memorySize == 0) {
+    memorySize = Globals::get().minMemPerProc;
+  }
+
   auto newProcess = ProcessFactory::createProcess(name, newPid, insCount);
-  //auto newProcess = ProcessFactory::createFixedProcess(name, newPid);
+  addProcess(newProcess);
+}
+
+void GlobalScheduler::createProcessWithCommands(
+    const std::string &name, uint32_t memorySize,
+    const std::vector<std::shared_ptr<ICommand>> &commands) {
+  if (processExists(name)) {
+    return;
+  }
+
+  int newPid = generatePid();
+  if (memorySize == 0) {
+    memorySize = Globals::get().minMemPerProc;
+  }
+
+  auto newProcess = std::make_shared<Process>(name, newPid, static_cast<int>(commands.size()), memorySize);
+  for (const auto &cmd : commands) {
+    newProcess->addCommand(cmd);
+  }
+
   addProcess(newProcess);
 }
 
@@ -377,6 +400,11 @@ ProcessCache GlobalScheduler::createCacheFromProcess(
   info.totalInstructions = process->getTotalInstructions();
   info.logs = process->getLogs();
 
+  // Access violation tracking
+  info.accessViolation = process->hasAccessViolation();
+  info.violationAddress = process->getViolationAddress();
+  info.violationTimestamp = process->getViolationTimestamp();
+
   return info;
 }
 
@@ -436,7 +464,7 @@ void GlobalScheduler::writeMemoryStamp(int qq) {
   out.close();
 }
 
-// MO2: CPU tick stats for vmstat
+// CPU tick stats for vmstat
 uint64_t GlobalScheduler::getTotalActiveTicks() const {
   uint64_t total = 0;
   for (const auto& cs : coreStats) {

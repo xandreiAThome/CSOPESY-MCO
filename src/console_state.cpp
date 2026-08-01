@@ -1,11 +1,17 @@
 #include "console.hpp"
 #include "globals.hpp"
+#include "memory/memory_manager.hpp"
 #include "parser.hpp"
 #include "scheduler/global_scheduler.hpp"
 #include "scheduler/process_cache.hpp"
+#include "commands/command_parser.hpp"
 #include "terminal_utils.hpp"
+#include <chrono>
+#include <ctime>
+#include <iomanip>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <thread>
 
 const char *UninitializedState::commandPrompt() const {
@@ -17,8 +23,8 @@ const char *UninitializedState::invalidCommandMessage() const {
 }
 
 const char *MainMenuState::commandPrompt() const {
-  return "Choose command (screen -ls, screen -s <name>, screen -r <name>, "
-         "scheduler-start, scheduler-stop, report-util, clear, exit):";
+  return "Choose command (screen -ls, screen -s <name> <size>, screen -c <name> <size> \"<instructions>\", "
+         "screen -r <name>, scheduler-start, scheduler-stop, report-util, clear, exit):";
 }
 
 const char *MainMenuState::invalidCommandMessage() const {
@@ -91,10 +97,13 @@ bool MainMenuState::accepts(const ParsedCommand &command) const {
   return (command.type == ConsoleCommandType::SCREEN &&
           (command.screenType == ScreenCommandType::LIST ||
            command.screenType == ScreenCommandType::CREATE ||
+           command.screenType == ScreenCommandType::CREATE_WITH_INSTRUCTIONS ||
            command.screenType == ScreenCommandType::RESUME)) ||
          command.type == ConsoleCommandType::SCHEDULER_START ||
          command.type == ConsoleCommandType::SCHEDULER_STOP ||
-         command.type == ConsoleCommandType::REPORT_UTIL;
+         command.type == ConsoleCommandType::REPORT_UTIL ||
+         command.type == ConsoleCommandType::VMSTAT ||
+         command.type == ConsoleCommandType::PROCESS_SMI;
 }
 
 void MainMenuState::handle(Console &console, const ParsedCommand &command) {
@@ -105,7 +114,16 @@ void MainMenuState::handle(Console &console, const ParsedCommand &command) {
 
   if (command.screenType == ScreenCommandType::CREATE) {
     if (!GlobalScheduler::get().processExists(command.target)) {
-      GlobalScheduler::get().createProcess(command.target);
+      // Validate memory size if provided
+      if (command.memorySize > 0) {
+        uint32_t mem = command.memorySize;
+        bool isPow2 = (mem & (mem - 1)) == 0;
+        if (!isPow2 || mem < 64 || mem > 65536) {
+          std::cout << "invalid memory allocation\n";
+          return;
+        }
+      }
+      GlobalScheduler::get().createProcess(command.target, command.memorySize);
 
       clearTerminal();
       console.setState(std::make_unique<ProcessScreenState>(command.target));
@@ -115,14 +133,61 @@ void MainMenuState::handle(Console &console, const ParsedCommand &command) {
     }
   }
 
+  // screen -c <name> <memsize> "<instructions>"
+  if (command.screenType == ScreenCommandType::CREATE_WITH_INSTRUCTIONS) {
+    if (command.target.empty()) {
+      std::cout << "invalid command\n";
+      return;
+    }
+
+    if (GlobalScheduler::get().processExists(command.target)) {
+      std::cout << "Process name already exists\n";
+      return;
+    }
+
+    // Validate memory size
+    uint32_t mem = command.memorySize;
+    if (mem > 0) {
+      bool isPow2 = (mem & (mem - 1)) == 0;
+      if (!isPow2 || mem < 64 || mem > 65536) {
+        std::cout << "invalid memory allocation\n";
+        return;
+      }
+    }
+
+    // Parse instructions
+    auto parsedCommands = CommandParser::parseInstructionString(command.instructionString);
+
+    if (parsedCommands.empty() || parsedCommands.size() < 1 || parsedCommands.size() > 50) {
+      std::cout << "invalid command\n";
+      return;
+    }
+
+    GlobalScheduler::get().createProcessWithCommands(command.target, command.memorySize, parsedCommands);
+
+    clearTerminal();
+    console.setState(std::make_unique<ProcessScreenState>(command.target));
+    return;
+  }
+
   if (command.screenType == ScreenCommandType::RESUME) {
 
     if (GlobalScheduler::get().processExists(command.target)) {
+      // Check for access violation before resuming
+      ProcessCache cache;
+      if (GlobalScheduler::get().getProcessCache(command.target, cache) &&
+          cache.accessViolation) {
+        std::cout << "Process " << command.target
+                  << " shut down due to memory access violation error "
+                  << "that occurred at " << cache.violationTimestamp << ". "
+                  << cache.violationAddress << " invalid.\n";
+        return;
+      }
       clearTerminal();
       console.setState(std::make_unique<ProcessScreenState>(command.target));
       return;
     } else {
-      std::cout << "No process found: " << command.target << "\n";
+      std::cout << "Process " << command.target << " not found.\n";
     }
   }
 
@@ -140,6 +205,70 @@ void MainMenuState::handle(Console &console, const ParsedCommand &command) {
 
   if (command.type == ConsoleCommandType::REPORT_UTIL) {
     GlobalScheduler::get().writeProcessReportToFile();
+    return;
+  }
+
+  // vmstat command
+  if (command.type == ConsoleCommandType::VMSTAT) {
+    auto &mm = MemoryManager::get();
+    auto &gs = GlobalScheduler::get();
+    size_t totalMem = Globals::get().maxOverallMem;
+    size_t freeMem = mm.getTotalFreeMemory();
+    size_t usedMem = totalMem - freeMem;
+
+    std::cout << "Total memory      : " << totalMem << " bytes\n";
+    std::cout << "Used memory       : " << usedMem << " bytes\n";
+    std::cout << "Free memory       : " << freeMem << " bytes\n";
+    std::cout << "Idle cpu ticks    : " << gs.getTotalIdleTicks() << "\n";
+    std::cout << "Active cpu ticks  : " << gs.getTotalActiveTicks() << "\n";
+    std::cout << "Total cpu ticks   : " << gs.getTotalCpuTicks() << "\n";
+    std::cout << "Num paged in      : 0\n"; // TODO: Wire to MemoryManager
+                                            // paging stats
+    std::cout << "Num paged out     : 0\n"; // TODO: Wire to MemoryManager
+                                            // paging stats
+    return;
+  }
+
+  // process-smi in main menu (memory summary view)
+  if (command.type == ConsoleCommandType::PROCESS_SMI) {
+    auto &mm = MemoryManager::get();
+    size_t totalMem = Globals::get().maxOverallMem;
+    size_t freeMem = mm.getTotalFreeMemory();
+    size_t usedMem = totalMem - freeMem;
+
+    auto now = std::chrono::system_clock::now();
+    std::time_t t = std::chrono::system_clock::to_time_t(now);
+    std::ostringstream ts;
+    ts << std::put_time(std::localtime(&t), "%m/%d/%Y %I:%M:%S%p");
+
+    auto &gs = GlobalScheduler::get();
+    uint64_t active = gs.getTotalActiveTicks();
+    uint64_t total = gs.getTotalCpuTicks();
+    double cpuUtil =
+        total > 0 ? (static_cast<double>(active) / total) * 100.0 : 0.0;
+
+    std::cout << "----------------------------------------------\n";
+    std::cout << "| PROCESS-SMI V01.00 " << ts.str() << " |\n";
+    std::cout << "|============================================|\n";
+    std::cout << "| CPU-Util: " << std::fixed << std::setprecision(0) << cpuUtil
+              << "%\n";
+    std::cout << "| Memory Usage: " << usedMem << " / " << totalMem
+              << " bytes\n";
+    std::cout << "|============================================|\n";
+    std::cout << "----------------------------------------------\n";
+
+    std::cout << "Running processes and memory usage:\n";
+    std::cout << "----------------------------------------------\n";
+
+    auto blocks = mm.getProcessAddresses();
+    if (blocks.empty()) {
+      std::cout << "No processes in memory.\n";
+    } else {
+      for (const auto &block : blocks) {
+        std::cout << block.processName << "   " << block.size << " bytes\n";
+      }
+    }
+    std::cout << "----------------------------------------------\n";
     return;
   }
 

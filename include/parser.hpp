@@ -29,8 +29,8 @@ struct ParsedCommand {
   ConsoleCommandType type{ConsoleCommandType::UNKNOWN};
   ScreenCommandType screenType{ScreenCommandType::UNKNOWN};
   std::string target;
-  uint32_t memorySize = 0;             // MO2: for screen -s and -c
-  std::string instructionString;       // MO2: for screen -c
+  uint32_t memorySize = 0;             // for screen -s and -c
+  std::string instructionString;       // for screen -c
 };
 
 class Parser {

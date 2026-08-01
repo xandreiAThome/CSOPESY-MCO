@@ -15,7 +15,7 @@ public:
     static constexpr int CORE_UNASSIGNED = -1;
     static constexpr int CORE_FINISHED   = -2;
 
-    // MO2: Symbol table constraints
+    // Symbol table constraints
     static constexpr int MAX_VARIABLES = 32;
     static constexpr int SYMBOL_TABLE_SIZE_BYTES = 64;
 
@@ -42,11 +42,11 @@ public:
     unsigned long long getWakeUpTick() const;
     std::vector<std::string> getLogs() const;
 
-    // MO2: Memory model
+    // Memory model
     uint32_t getMemorySize() const;
     uint32_t getNumPages() const;
 
-    // MO2: Access violation
+    // Access violation
     void setAccessViolation(const std::string& hexAddr);
     bool hasAccessViolation() const;
     std::string getViolationAddress() const;
@@ -76,11 +76,11 @@ private:
     mutable std::mutex logsMutex;
     std::atomic<unsigned long long> wakeUpTick{ ~0ULL };
 
-    // MO2: Memory model
+    // Memory model
     uint32_t memorySize = 0;
     uint32_t numPages = 0;
 
-    // MO2: Access violation tracking
+    // Access violation tracking
     bool accessViolation = false;
     std::string violationAddress;
     std::string violationTimestamp;
