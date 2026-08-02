@@ -208,7 +208,7 @@ void GlobalScheduler::createProcess(const std::string &name, uint32_t memorySize
     memorySize = Globals::get().minMemPerProc;
   }
 
-  auto newProcess = ProcessFactory::createProcess(name, newPid, insCount);
+  auto newProcess = ProcessFactory::createProcess(name, newPid, insCount, memorySize);
   addProcess(newProcess);
 }
 
@@ -299,7 +299,9 @@ void GlobalScheduler::run() {
         int maxIns = Globals::get().maxIns;
         int insCount = minIns + randInt(maxIns - minIns + 1);
 
-        auto newProcess = ProcessFactory::createProcess(name, newPid, insCount);
+        uint32_t processSize = randPowerOfTwo(Globals::get().maxOverallMem);
+
+        auto newProcess = ProcessFactory::createProcess(name, newPid, insCount, processSize);
         //auto newProcess = ProcessFactory::createFixedProcess(name, newPid);
 
         addProcess(newProcess);

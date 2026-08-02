@@ -13,7 +13,8 @@ public:
     static std::shared_ptr<Process> createProcess(
         const std::string& processName,
         int processId,
-        int numInstructions
+        int numInstructions,
+        uint32_t processSize
     );
 
     static std::shared_ptr<Process> createTestProcess(
@@ -42,13 +43,14 @@ private:
 
     static std::vector<std::shared_ptr<ICommand>> generateRandomCommandBlock(
         int numInstructions,
-        int currentForDepth
+        int currentForDepth,
+        uint32_t processSize
     );
 
-    static std::shared_ptr<ICommand> generateRandomBasicCommand();
+    static std::shared_ptr<ICommand> generateRandomBasicCommand(uint32_t processSize);
 
     static std::shared_ptr<ICommand> generateRandomForLoop(
-        int currentForDepth
+        int currentForDepth, uint32_t processSize
     );
 
     

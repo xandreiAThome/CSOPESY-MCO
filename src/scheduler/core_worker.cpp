@@ -19,6 +19,9 @@ void CoreWorker::run() {
       continue;
     }
 
+    // process only allocates when needed
+
+    /*
     // Attempt memory allocation before executing
     // Use process's own memory size, fall back to minMemPerProc
     size_t procMem = process->getMemorySize();
@@ -32,6 +35,7 @@ void CoreWorker::run() {
       sleep(1);   // avoid busy-spin while memory is full
       continue;
     }
+    */
 
     executeProcess(process);
   }

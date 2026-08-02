@@ -7,13 +7,15 @@
 #include "commands/sleep_command.hpp"
 #include "commands/subtract_command.hpp"
 #include "commands/for_command.hpp"
+#include "commands/write_command.hpp"
+#include "commands/read_command.hpp"
 
 #include "random_utils.hpp"
 
 std::shared_ptr<Process>
 ProcessFactory::createProcess(const std::string &processName, int processId,
-                              int numInstructions) {
-  auto process = std::make_shared<Process>(processName, processId, 0);
+                              int numInstructions, uint32_t processSize) {
+  auto process = std::make_shared<Process>(processName, processId, 0, processSize);
   generateRandomCommands(process, numInstructions);
   return process;
 }
@@ -35,12 +37,12 @@ void ProcessFactory::generateRandomCommands(
         std::shared_ptr<ICommand> rawCommand;
 
         if (randInt(100) < 15) {
-            rawCommand = generateRandomForLoop(1);
+            rawCommand = generateRandomForLoop(1, process->getMemorySize());
         }
         else {
-            rawCommand = generateRandomBasicCommand();
+            rawCommand = generateRandomBasicCommand(process->getMemorySize());
         }
-
+        
         auto expandedCandidate = expandCommand(rawCommand);
 
         // Only insert for loop if it doesn't surpass the set number of instructions
@@ -55,7 +57,7 @@ void ProcessFactory::generateRandomCommands(
             );
         }
         else {
-            finalCommands.push_back(generateRandomBasicCommand());
+            finalCommands.push_back(generateRandomBasicCommand(process->getMemorySize()));
         }
     }
 
@@ -106,8 +108,8 @@ ProcessFactory::expandCommands(
 
 
 std::shared_ptr<ICommand>
-ProcessFactory::generateRandomBasicCommand() {
-    int commandType = randInt(5);  // Randomly select non-for command type
+ProcessFactory::generateRandomBasicCommand(uint32_t processSize) {
+    int commandType = randInt(7);  // Randomly select non-for command type
     std::string varName = randomVariableName();
 
     // helper function for 50/50 variable or literal operand
@@ -146,7 +148,10 @@ ProcessFactory::generateRandomBasicCommand() {
         return std::make_shared<SleepCommand>(
             static_cast<uint8_t>(1 + randInt(10))
         );
-
+    case 5:
+        return std::make_shared<WriteCommand>(randAddr(processSize), randomOp());
+    case 6:
+        return std::make_shared<ReadCommand>(varName, randAddr(processSize));
     default:
         return std::make_shared<PrintCommand>();
     }
@@ -156,7 +161,8 @@ ProcessFactory::generateRandomBasicCommand() {
 std::vector<std::shared_ptr<ICommand>>
 ProcessFactory::generateRandomCommandBlock(
     int numInstructions,
-    int currentForDepth
+    int currentForDepth,
+    uint32_t processSize
 ) {
     const int MAX_DEPTH = 3;
 
@@ -165,10 +171,10 @@ ProcessFactory::generateRandomCommandBlock(
 
     while (remaining > 0) {
         if (currentForDepth < MAX_DEPTH && randInt(100) < 15) {
-            block.push_back(generateRandomForLoop(currentForDepth + 1));
+            block.push_back(generateRandomForLoop(currentForDepth + 1, processSize));
         }
         else {
-            block.push_back(generateRandomBasicCommand());
+            block.push_back(generateRandomBasicCommand(processSize));
         }
 
         remaining--;
@@ -178,13 +184,14 @@ ProcessFactory::generateRandomCommandBlock(
 }
 
 std::shared_ptr<ICommand>
-ProcessFactory::generateRandomForLoop(int currentForDepth) {
+ProcessFactory::generateRandomForLoop(int currentForDepth, uint32_t processSize) {
     int innerInstructionsCount = 1 + randInt(3);
     int repeats = 2 + randInt(4);
 
     auto innerBlock = generateRandomCommandBlock(
         innerInstructionsCount,
-        currentForDepth
+        currentForDepth,
+        processSize
     );
 
     return std::make_shared<ForCommand>(innerBlock, repeats);
