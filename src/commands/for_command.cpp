@@ -12,7 +12,8 @@ ForCommand::ForCommand(
     iters(iters) {
 }
 
-void ForCommand::execute(Process& process) {
+// should never run
+bool ForCommand::execute(Process& process) {
     throw std::runtime_error("ForCommand should be expanded before execution.");
 }
 

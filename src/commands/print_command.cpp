@@ -31,7 +31,7 @@ PrintCommand::PrintCommand(const std::string& message, const std::string& variab
     useDefaultMessage(false) {
 }
 
-void PrintCommand::execute(Process& process) {
+bool PrintCommand::execute(Process& process) {
     std::string outputMessage;
 
     if (useDefaultMessage) {
@@ -60,4 +60,5 @@ void PrintCommand::execute(Process& process) {
         << "\"" << outputMessage << "\"";
 
     process.addLog(logLine.str());
+    return true;
 }

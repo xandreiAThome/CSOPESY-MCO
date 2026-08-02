@@ -399,6 +399,7 @@ ProcessCache GlobalScheduler::createCacheFromProcess(
   info.executedInstructions = process->getExecutedInstructions();
   info.totalInstructions = process->getTotalInstructions();
   info.logs = process->getLogs();
+  info.memorySize = process->getMemorySize();
 
   // Access violation tracking
   info.accessViolation = process->hasAccessViolation();

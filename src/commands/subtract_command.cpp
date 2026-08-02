@@ -10,7 +10,7 @@ leftOperand(leftOperand),
 rightOperand(rightOperand) {
 }
 
-void SubtractCommand::execute(Process& process) {
+bool SubtractCommand::execute(Process& process) {
     std::string leftLog = leftOperand.toLogString(process);
     std::string rightLog = rightOperand.toLogString(process);
 
@@ -28,4 +28,6 @@ void SubtractCommand::execute(Process& process) {
         rightLog + " is performed. " +
         destinationVariable + " is now " + std::to_string(result)
     );
+
+    return true;
 }

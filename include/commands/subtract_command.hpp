@@ -12,7 +12,7 @@ public:
         const Operand& rightOperand
     );
 
-    void execute(Process& process) override;
+    bool execute(Process& process) override;
 
 private:
     std::string destinationVariable;

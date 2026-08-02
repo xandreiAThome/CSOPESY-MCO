@@ -15,12 +15,26 @@ Process::Process(const std::string& processName, int processId, int numInstructi
         numPages = memorySize / globals.memPerFrame;
         if (numPages == 0) numPages = 1;
     }
+
+    for (int i = 0; i < numPages; i++) {
+        PageTableEntry entry;
+        addPageTableEntry(entry);
+    }
 }
 
 void Process::executeInstruction() {
-    if (!hasFinished()) {
-        commandList[currentInstructionIndex.load()]->execute(*this);
+    if (hasFinished()) {
+        return;
+    }
+
+    const auto index = currentInstructionIndex.load();
+    bool result = commandList[index]->execute(*this);
+
+    if (result == true) {
         currentInstructionIndex.fetch_add(1);
+    }
+    else { // page fault / failure
+        return;
     }
 }
 
@@ -33,7 +47,7 @@ int Process::getExecutedInstructions() const {
 }
 
 bool Process::hasFinished() const {
-    return currentInstructionIndex.load() >= totalInstructions;
+    return currentInstructionIndex.load() >= totalInstructions || processState == FINISHED;
 }
 
 int Process::getTotalInstructions() const {
@@ -145,4 +159,8 @@ std::string Process::getViolationAddress() const {
 
 std::string Process::getViolationTimestamp() const {
     return violationTimestamp;
+}
+
+void Process::addPageTableEntry(PageTableEntry newEntry) {
+    pageTable.push_back(newEntry);
 }

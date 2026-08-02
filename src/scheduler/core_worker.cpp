@@ -59,6 +59,11 @@ void CoreWorker::executeProcess(std::shared_ptr<Process> process) {
     process->executeInstruction();
     GlobalScheduler::get().getCoreStats(coreId).activeTicks.fetch_add(1);
 
+    // Break immediately when process state is set to finished (preempt will revert the state)
+    if (process->hasFinished()) {
+        break;
+    }
+
     if (process->getState() == Process::WAITING) {
       GlobalScheduler::get().markWaiting(process);
       return;

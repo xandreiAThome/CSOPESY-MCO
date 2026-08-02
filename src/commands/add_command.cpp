@@ -13,7 +13,7 @@ AddCommand::AddCommand(
     rightOperand(rightOperand) {
 }
 
-void AddCommand::execute(Process& process) {
+bool AddCommand::execute(Process& process) {
     std::string leftLog = leftOperand.toLogString(process);
     std::string rightLog = rightOperand.toLogString(process);
 
@@ -31,4 +31,5 @@ void AddCommand::execute(Process& process) {
         rightLog + " is performed. " +
         destinationVariable + " is now " + std::to_string(result)
     );
+    return true;
 }

@@ -9,7 +9,7 @@ ReadCommand::ReadCommand(const std::string& varName, uint32_t memoryAddress)
     : varName(varName), memoryAddress(memoryAddress) {
 }
 
-void ReadCommand::execute(Process& process) {
+bool ReadCommand::execute(Process& process) {
     std::ostringstream hexStream;
     hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
     std::string hexAddrStr = hexStream.str();
@@ -22,8 +22,8 @@ void ReadCommand::execute(Process& process) {
     // Boundary check for access violation
     if (memoryAddress >= maxMem) {
         process.setAccessViolation(hexAddrStr);
-        process.addLog("Memory access violation at address " + hexAddrStr);
-        return;
+        process.addLog("READ Failure. Memory access violation at address " + hexAddrStr);
+        return false;
     }
 
     // Read uint16 value from memory (defaults to 0 if uninitialized)
@@ -31,4 +31,5 @@ void ReadCommand::execute(Process& process) {
     process.setVariable(varName, val);
 
     process.addLog("READ " + varName + " " + hexAddrStr + " -> value: " + std::to_string(val));
+    return true;
 }

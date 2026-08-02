@@ -9,7 +9,7 @@ WriteCommand::WriteCommand(uint32_t memoryAddress, const Operand& valueOp)
     : memoryAddress(memoryAddress), valueOp(valueOp) {
 }
 
-void WriteCommand::execute(Process& process) {
+bool WriteCommand::execute(Process& process) {
     std::ostringstream hexStream;
     hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
     std::string hexAddrStr = hexStream.str();
@@ -22,11 +22,12 @@ void WriteCommand::execute(Process& process) {
     // Boundary check for access violation
     if (memoryAddress >= maxMem) {
         process.setAccessViolation(hexAddrStr);
-        process.addLog("Memory access violation at address " + hexAddrStr);
-        return;
+        process.addLog("WRITE Failure. Memory access violation at address " + hexAddrStr);
+        return false;
     }
 
     uint16_t val = valueOp.resolve(process);
 
     process.addLog("WRITE " + hexAddrStr + " " + std::to_string(val));
+    return true;
 }

@@ -14,7 +14,7 @@ public:
     // PRINT("some message" + var)
     PrintCommand(const std::string& message, const std::string& variableName);
 
-    void execute(Process& process) override;
+    bool execute(Process& process) override;
 
 private:
     std::string message;

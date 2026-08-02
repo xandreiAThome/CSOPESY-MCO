@@ -10,6 +10,8 @@ struct ProcessCache {
   int totalInstructions;
   std::vector<std::string> logs;
 
+  uint32_t memorySize = 0;
+
   // Access violation tracking
   bool accessViolation = false;
   std::string violationAddress;

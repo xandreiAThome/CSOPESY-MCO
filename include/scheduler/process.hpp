@@ -9,6 +9,7 @@
 #include <mutex>
 #include <cstdint>
 #include "commands/icommand.hpp"
+#include "memory/memory_types.hpp"
 
 class Process {
 public:
@@ -61,6 +62,8 @@ public:
     void sleep(uint8_t ticks);
     bool isReadyToWake() const;
 
+    void addPageTableEntry(PageTableEntry newEntry);
+
 private:
     std::string name;
     int id;
@@ -79,6 +82,8 @@ private:
     // Memory model
     uint32_t memorySize = 0;
     uint32_t numPages = 0;
+
+    std::vector<PageTableEntry> pageTable;
 
     // Access violation tracking
     bool accessViolation = false;

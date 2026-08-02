@@ -5,7 +5,8 @@ SleepCommand::SleepCommand(uint8_t ticks)
     : ticks(ticks) {
 }
 
-void SleepCommand::execute(Process& process) {
+bool SleepCommand::execute(Process& process) {
     process.addLog("Sleeping for " + std::to_string(ticks) + " ticks");
     process.sleep(ticks);
+    return true;
 }

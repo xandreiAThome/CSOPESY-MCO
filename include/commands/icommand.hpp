@@ -16,5 +16,5 @@ enum CommandType {
 class ICommand {
 public:
 	virtual ~ICommand() = default;
-	virtual void execute(Process& process) = 0;
+	virtual bool execute(Process& process) = 0;
 };

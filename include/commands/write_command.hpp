@@ -8,7 +8,7 @@
 class WriteCommand : public ICommand {
 public:
     WriteCommand(uint32_t memoryAddress, const Operand& valueOp);
-    void execute(Process& process) override;
+    bool execute(Process& process) override;
 
     uint32_t getMemoryAddress() const { return memoryAddress; }
 

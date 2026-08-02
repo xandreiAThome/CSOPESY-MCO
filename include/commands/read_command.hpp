@@ -7,7 +7,7 @@
 class ReadCommand : public ICommand {
 public:
     ReadCommand(const std::string& varName, uint32_t memoryAddress);
-    void execute(Process& process) override;
+    bool execute(Process& process) override;
 
     uint32_t getMemoryAddress() const { return memoryAddress; }
     std::string getVarName() const { return varName; }
