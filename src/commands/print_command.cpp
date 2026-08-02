@@ -1,5 +1,6 @@
 #include "commands/print_command.hpp"
 #include "scheduler/process.hpp"
+#include "memory/paging_allocator.hpp"
 
 #include <ctime>
 #include <iomanip>
@@ -41,6 +42,13 @@ bool PrintCommand::execute(Process& process) {
         outputMessage = message;
 
         if (hasVariable) {
+            // allocate symbol table page (page 0)
+            if (!PagingAllocator::get().allocate(
+                process.getId(),
+                0)) {
+                return false;   // page fault
+            }
+
             outputMessage += std::to_string(process.getVariable(variableName));
         }
     }

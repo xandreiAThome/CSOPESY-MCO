@@ -1,5 +1,6 @@
 #include "commands/add_command.hpp"
 #include "scheduler/process.hpp"
+#include "memory/paging_allocator.hpp"
 #include <limits>
 #include <cstdint>
 
@@ -14,6 +15,14 @@ AddCommand::AddCommand(
 }
 
 bool AddCommand::execute(Process& process) {
+
+    // allocate symbol table page (page 0)
+    if (!PagingAllocator::get().allocate(
+        process.getId(),
+        0)) {
+        return false;   // page fault
+    }
+
     std::string leftLog = leftOperand.toLogString(process);
     std::string rightLog = rightOperand.toLogString(process);
 

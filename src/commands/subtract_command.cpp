@@ -1,5 +1,6 @@
 #include "commands/subtract_command.hpp"
 #include "scheduler/process.hpp"
+#include "memory/paging_allocator.hpp"
 
 SubtractCommand::SubtractCommand(
     const std::string& destinationVariable,
@@ -11,6 +12,13 @@ rightOperand(rightOperand) {
 }
 
 bool SubtractCommand::execute(Process& process) {
+    // allocate symbol table page (page 0)
+    if (!PagingAllocator::get().allocate(
+        process.getId(),
+        0)) {
+        return false;   // page fault
+    }
+
     std::string leftLog = leftOperand.toLogString(process);
     std::string rightLog = rightOperand.toLogString(process);
 
