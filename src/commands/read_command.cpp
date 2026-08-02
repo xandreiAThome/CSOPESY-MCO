@@ -1,6 +1,7 @@
 #include "commands/read_command.hpp"
 #include "scheduler/process.hpp"
 #include "memory/memory_manager.hpp"
+#include "memory/paging_allocator.hpp"
 #include "globals.hpp"
 #include <iomanip>
 #include <sstream>
@@ -9,27 +10,52 @@ ReadCommand::ReadCommand(const std::string& varName, uint32_t memoryAddress)
     : varName(varName), memoryAddress(memoryAddress) {
 }
 
-bool ReadCommand::execute(Process& process) {
+bool ReadCommand::execute(Process& process)
+{
     std::ostringstream hexStream;
-    hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
-    std::string hexAddrStr = hexStream.str();
+    hexStream << "0x"
+        << std::hex
+        << std::uppercase
+        << memoryAddress;
 
-    uint32_t maxMem = process.getMemorySize();
-    if (maxMem == 0) {
-        maxMem = Globals::get().minMemPerProc;
-    }
+    const std::string hexAddrStr = hexStream.str();
+    const uint32_t maxMem = process.getMemorySize();
 
-    // Boundary check for access violation
-    if (memoryAddress >= maxMem) {
+    constexpr uint32_t valueSize = sizeof(uint16_t);
+
+    if (maxMem < valueSize ||
+        memoryAddress > maxMem - valueSize) {
         process.setAccessViolation(hexAddrStr);
-        process.addLog("READ Failure. Memory access violation at address " + hexAddrStr);
+        process.addLog(
+            "READ Failure. Memory access violation at address "
+            + hexAddrStr
+        );
         return false;
     }
 
-    // Read uint16 value from memory (defaults to 0 if uninitialized)
-    uint16_t val = 0;
-    process.setVariable(varName, val);
+    uint16_t value = 0;
 
-    process.addLog("READ " + varName + " " + hexAddrStr + " -> value: " + std::to_string(val));
+    if (!PagingAllocator::get().readUint16(
+        process.getId(),
+        memoryAddress,
+        value)) {
+        process.addLog(
+            "READ Failure. Unable to access page for address "
+            + hexAddrStr
+        );
+        return false;
+    }
+
+    process.setVariable(varName, value);
+
+    process.addLog(
+        "READ "
+        + varName
+        + " "
+        + hexAddrStr
+        + " -> value: "
+        + std::to_string(value)
+    );
+
     return true;
 }

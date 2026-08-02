@@ -1,6 +1,7 @@
 #include "commands/write_command.hpp"
 #include "scheduler/process.hpp"
 #include "memory/memory_manager.hpp"
+#include "memory/paging_allocator.hpp"
 #include "globals.hpp"
 #include <iomanip>
 #include <sstream>
@@ -9,25 +10,52 @@ WriteCommand::WriteCommand(uint32_t memoryAddress, const Operand& valueOp)
     : memoryAddress(memoryAddress), valueOp(valueOp) {
 }
 
-bool WriteCommand::execute(Process& process) {
+bool WriteCommand::execute(Process& process)
+{
     std::ostringstream hexStream;
-    hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
-    std::string hexAddrStr = hexStream.str();
+    hexStream << "0x"
+        << std::hex
+        << std::uppercase
+        << memoryAddress;
 
-    uint32_t maxMem = process.getMemorySize();
-    if (maxMem == 0) {
-        maxMem = Globals::get().minMemPerProc;
-    }
+    const std::string hexAddrStr = hexStream.str();
+    const uint32_t maxMem = process.getMemorySize();
 
-    // Boundary check for access violation
-    if (memoryAddress >= maxMem) {
+    constexpr uint32_t valueSize = sizeof(uint16_t);
+
+    // A uint16_t requires memoryAddress and memoryAddress + 1.
+    if (maxMem < valueSize ||
+        memoryAddress > maxMem - valueSize) {
         process.setAccessViolation(hexAddrStr);
-        process.addLog("WRITE Failure. Memory access violation at address " + hexAddrStr);
+        process.addLog(
+            "WRITE Failure. Memory access violation at address "
+            + hexAddrStr
+        );
         return false;
     }
 
-    uint16_t val = valueOp.resolve(process);
+    const uint16_t value = valueOp.resolve(process);
 
-    process.addLog("WRITE " + hexAddrStr + " " + std::to_string(val));
+    const bool written = PagingAllocator::get().writeUint16(
+        process.getId(),
+        memoryAddress,
+        value
+    );
+
+    if (!written) {
+        process.addLog(
+            "WRITE Failure. Unable to access page for address "
+            + hexAddrStr
+        );
+        return false;
+    }
+
+    process.addLog(
+        "WRITE "
+        + hexAddrStr
+        + " "
+        + std::to_string(value)
+    );
+
     return true;
 }
