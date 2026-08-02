@@ -1,6 +1,7 @@
 #include "console.hpp"
 #include "globals.hpp"
 #include "memory/memory_manager.hpp"
+#include "memory/paging_allocator.hpp"
 #include "parser.hpp"
 #include "scheduler/global_scheduler.hpp"
 #include "scheduler/process_cache.hpp"
@@ -85,10 +86,13 @@ void UninitializedState::handle(Console &console,
       std::cout << "Maximum Instructions: " << Globals::get().maxIns << '\n';
       std::cout << "Delay Per Execution: " << Globals::get().delayPerExec
                 << '\n';
+      std::cout << "Max Overall Mem: " << Globals::get().maxOverallMem << '\n';
+      std::cout << "Mem Per Frame/Page: " << Globals::get().memPerFrame << '\n';
     } else {
       std::cout << "Errors found in config.txt \n";
     }
 
+    PagingAllocator::get().initialize(Globals::get().maxOverallMem, Globals::get().memPerFrame);
     GlobalScheduler::get().start();
   }
 }

@@ -4,6 +4,7 @@
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+#include "memory/paging_allocator.hpp"
 
 Process::Process(const std::string& processName, int processId, int numInstructions,
                  uint32_t memorySize)
@@ -16,10 +17,8 @@ Process::Process(const std::string& processName, int processId, int numInstructi
         if (numPages == 0) numPages = 1;
     }
 
-    for (int i = 0; i < numPages; i++) {
-        PageTableEntry entry;
-        addPageTableEntry(entry);
-    }
+    PagingAllocator::get().registerProcess(processId, numPages);
+
 }
 
 void Process::executeInstruction() {
@@ -159,8 +158,4 @@ std::string Process::getViolationAddress() const {
 
 std::string Process::getViolationTimestamp() const {
     return violationTimestamp;
-}
-
-void Process::addPageTableEntry(PageTableEntry newEntry) {
-    pageTable.push_back(newEntry);
 }
