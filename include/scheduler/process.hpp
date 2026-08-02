@@ -47,6 +47,7 @@ public:
     uint32_t getMemorySize() const;
     uint32_t getNumPages() const;
 
+
     // Access violation
     void setAccessViolation(const std::string& hexAddr);
     bool hasAccessViolation() const;
@@ -62,7 +63,7 @@ public:
     void sleep(uint8_t ticks);
     bool isReadyToWake() const;
 
-    void addPageTableEntry(PageTableEntry newEntry);
+
 
 private:
     std::string name;
@@ -83,7 +84,6 @@ private:
     uint32_t memorySize = 0;
     uint32_t numPages = 0;
 
-    std::vector<PageTableEntry> pageTable;
 
     // Access violation tracking
     bool accessViolation = false;
