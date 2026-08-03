@@ -15,7 +15,7 @@ void CoreWorker::run() {
     // wait idly until process is assigned
     if (process == nullptr) {
       GlobalScheduler::get().getCoreStats(coreId).idleTicks.fetch_add(1);
-      sleep(1);
+      waitForTicks(1);
       continue;
     }
 
