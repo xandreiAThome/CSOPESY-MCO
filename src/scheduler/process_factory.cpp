@@ -7,13 +7,24 @@
 #include "commands/sleep_command.hpp"
 #include "commands/subtract_command.hpp"
 #include "commands/for_command.hpp"
+#include "commands/read_command.hpp"
+#include "commands/write_command.hpp"
+#include "globals.hpp"
 
 #include "random_utils.hpp"
 
 std::shared_ptr<Process>
 ProcessFactory::createProcess(const std::string &processName, int processId,
                               int numInstructions) {
-  auto process = std::make_shared<Process>(processName, processId, 0);
+  uint32_t minMem = Globals::get().minMemPerProc;
+  uint32_t maxMem = Globals::get().maxMemPerProc;
+  std::vector<uint32_t> validSizes;
+  for (uint32_t i = minMem; i <= maxMem; i *= 2) {
+      validSizes.push_back(i);
+  }
+  uint32_t memSize = validSizes[randInt(static_cast<int>(validSizes.size()))];
+
+  auto process = std::make_shared<Process>(processName, processId, 0, memSize);
   generateRandomCommands(process, numInstructions);
   return process;
 }
@@ -107,7 +118,7 @@ ProcessFactory::expandCommands(
 
 std::shared_ptr<ICommand>
 ProcessFactory::generateRandomBasicCommand() {
-    int commandType = randInt(5);  // Randomly select non-for command type
+    int commandType = randInt(7);  // Randomly select non-for command type
     std::string varName = randomVariableName();
 
     // helper function for 50/50 variable or literal operand
@@ -146,6 +157,19 @@ ProcessFactory::generateRandomBasicCommand() {
         return std::make_shared<SleepCommand>(
             static_cast<uint8_t>(1 + randInt(10))
         );
+
+    case 5: {
+        // READ command: read from random valid address into a variable
+        std::string var = randomVariableName();
+        uint32_t addr = static_cast<uint32_t>(randInt(64)) * 2; // Random even address within symbol table area
+        return std::make_shared<ReadCommand>(var, addr);
+    }
+    case 6: {
+        // WRITE command: write random value to random valid address
+        uint32_t addr = static_cast<uint32_t>(randInt(64)) * 2; // Random even address
+        Operand val = Operand::value(static_cast<uint16_t>(randInt(65536)));
+        return std::make_shared<WriteCommand>(addr, val);
+    }
 
     default:
         return std::make_shared<PrintCommand>();

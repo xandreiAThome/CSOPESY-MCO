@@ -44,6 +44,10 @@ void GlobalScheduler::addProcess(std::shared_ptr<Process> process) {
 
   process->setArrivalTime(Globals::get().cpuCycles);
 
+  size_t procMem = process->getMemorySize();
+  if (procMem == 0) procMem = Globals::get().minMemPerProc;
+  MemoryManager::get().registerProcess(process->getId(), process->getName(), procMem);
+
   {
     std::lock_guard<std::mutex> lock(mutex);
 
@@ -317,7 +321,7 @@ void GlobalScheduler::run() {
     }
 
     if (shouldWriteStamp) {
-      if (currentTick - lastStampTick >= (unsigned long long)Globals::get().quantumCycles) {
+      if (Globals::get().quantumCycles > 0 && currentTick - lastStampTick >= (unsigned long long)Globals::get().quantumCycles) {
         stampCounter += Globals::get().quantumCycles;
         writeMemoryStamp(stampCounter);
         lastStampTick = currentTick;
@@ -364,10 +368,10 @@ void GlobalScheduler::writeCpuStatus(std::ostream &out) {
       }
     }
 
-    if (queueEmpty && !hasRunningProcess) {
-      coresAvailable++;
-    } else {
+    if (hasRunningProcess) {
       coresUsed++;
+    } else {
+      coresAvailable++;
     }
   }
 
@@ -483,6 +487,25 @@ uint64_t GlobalScheduler::getTotalIdleTicks() const {
 
 uint64_t GlobalScheduler::getTotalCpuTicks() const {
   return getTotalActiveTicks() + getTotalIdleTicks();
+}
+
+double GlobalScheduler::getCpuUtilization() {
+  std::lock_guard<std::mutex> lock(mutex);
+  int coresUsed = 0;
+  for (int coreId = 0; coreId < numCores; coreId++) {
+    bool queueEmpty = scheduler->isQueueEmpty(coreId);
+    bool hasRunningProcess = false;
+    for (const auto &pair : runningProcesses) {
+      if (pair.second->getCpuCore() == coreId) {
+        hasRunningProcess = true;
+        break;
+      }
+    }
+    if (hasRunningProcess) {
+      coresUsed++;
+    }
+  }
+  return numCores > 0 ? (static_cast<double>(coresUsed) / numCores) * 100.0 : 0.0;
 }
 
 CoreStats& GlobalScheduler::getCoreStats(int coreId) {

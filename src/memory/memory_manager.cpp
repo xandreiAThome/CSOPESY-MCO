@@ -1,250 +1,394 @@
 #include "memory/memory_manager.hpp"
-#include <algorithm>
+#include "memory/backing_store.hpp"
 #include <sstream>
+#include <iostream>
+#include <algorithm>
 
-MemoryManager &MemoryManager::get() {
-  static MemoryManager instance;
-  return instance;
+MemoryManager& MemoryManager::get() {
+    static MemoryManager instance;
+    return instance;
 }
 
 void MemoryManager::init(size_t totalMem, size_t perFrame, size_t perProc) {
-  std::lock_guard<std::mutex> lock(mtx);
-  totalMemory = totalMem;
-  frameSize = perFrame;
-  procSize = perProc;
-  if (frameSize > 0) {
-    frames.assign(totalMemory / frameSize, "");
-  } else {
-    frames.clear();
-  }
+    std::lock_guard<std::mutex> lock(mtx);
+    totalMemory = totalMem;
+    frameSize = perFrame;
+    defaultProcSize = perProc;
+
+    size_t numFrames = frameSize > 0 ? totalMemory / frameSize : 0;
+    frameTable.resize(numFrames);
+    for (size_t i = 0; i < numFrames; ++i) {
+        frameTable[i].occupied = false;
+        frameTable[i].ownerProcessId = -1;
+        frameTable[i].pageIndex = 0;
+        frameTable[i].dirty = false;
+        frameTable[i].data.resize(frameSize, 0);
+    }
+    
+    pageTables.clear();
+    nameToId.clear();
+    fifoQueue = std::queue<int>();
+    pagedInCount = 0;
+    pagedOutCount = 0;
 }
 
-bool MemoryManager::allocate(const std::string &processName, size_t size) {
-  std::lock_guard<std::mutex> lock(mtx);
-  if (frameSize == 0)
-    return false;
-
-  // Check if process is already allocated to prevent duplicate allocation
-  for (const auto &owner : frames) {
-    if (owner == processName) {
-      return true;
+int MemoryManager::findFreeFrame() {
+    for (size_t i = 0; i < frameTable.size(); ++i) {
+        if (!frameTable[i].occupied) {
+            return static_cast<int>(i);
+        }
     }
-  }
+    return -1;
+}
 
-  size_t neededFrames = size / frameSize;
-  if (neededFrames == 0)
-    return false;
+int MemoryManager::selectVictimFrame() {
+    if (fifoQueue.empty()) {
+        return -1;
+    }
+    int victim = fifoQueue.front();
+    fifoQueue.pop();
+    return victim;
+}
 
-  size_t contiguousFree = 0;
-  size_t startIdx = 0;
-  bool found = false;
+void MemoryManager::pageOut(int frameIndex) {
+    if (frameIndex < 0 || frameIndex >= static_cast<int>(frameTable.size())) return;
+    
+    Frame& frame = frameTable[frameIndex];
+    if (!frame.occupied) return;
 
-  // Find the first-fit run of free frames
-  for (size_t i = 0; i < frames.size(); ++i) {
-    if (frames[i].empty()) {
-      if (contiguousFree == 0) {
-        startIdx = i;
-      }
-      contiguousFree++;
-      if (contiguousFree == neededFrames) {
-        found = true;
-        break;
-      }
+    int ownerProcessId = frame.ownerProcessId;
+    uint32_t pageIndex = frame.pageIndex;
+
+    // Write to backing store
+    BackingStore::get().writePage(ownerProcessId, pageIndex, frame.data);
+    pagedOutCount++;
+
+    // Update page table
+    auto it = pageTables.find(ownerProcessId);
+    if (it != pageTables.end()) {
+        if (pageIndex < it->second.entries.size()) {
+            it->second.entries[pageIndex].valid = false;
+            it->second.entries[pageIndex].inBackingStore = true;
+            it->second.entries[pageIndex].frameIndex = -1;
+        }
+    }
+
+    // Mark frame as free
+    frame.occupied = false;
+    frame.ownerProcessId = -1;
+    frame.dirty = false;
+}
+
+void MemoryManager::pageIn(int processId, uint32_t pageIndex, int frameIndex) {
+    if (frameIndex < 0 || frameIndex >= static_cast<int>(frameTable.size())) return;
+    
+    Frame& frame = frameTable[frameIndex];
+    
+    if (BackingStore::get().hasPage(processId, pageIndex)) {
+        frame.data = BackingStore::get().readPage(processId, pageIndex);
     } else {
-      contiguousFree = 0;
+        std::fill(frame.data.begin(), frame.data.end(), 0);
     }
-  }
-
-  if (found) {
-    for (size_t i = startIdx; i < startIdx + neededFrames; ++i) {
-      frames[i] = processName;
+    
+    frame.occupied = true;
+    frame.ownerProcessId = processId;
+    frame.pageIndex = pageIndex;
+    frame.dirty = false;
+    
+    auto it = pageTables.find(processId);
+    if (it != pageTables.end()) {
+        if (pageIndex < it->second.entries.size()) {
+            it->second.entries[pageIndex].valid = true;
+            it->second.entries[pageIndex].frameIndex = frameIndex;
+        }
     }
-    return true;
-  }
-
-  return false;
+    
+    fifoQueue.push(frameIndex);
+    pagedInCount++;
 }
 
-void MemoryManager::release(const std::string &processName) {
-  std::lock_guard<std::mutex> lock(mtx);
-  for (auto &owner : frames) {
-    if (owner == processName) {
-      owner.clear();
+void MemoryManager::registerProcess(int processId, const std::string& name, uint32_t memSize) {
+    std::lock_guard<std::mutex> lock(mtx);
+    registerProcessInternal(processId, name, memSize);
+}
+
+void MemoryManager::registerProcessInternal(int processId, const std::string& name, uint32_t memSize) {
+    if (pageTables.find(processId) != pageTables.end()) return;
+    
+    PageTable pt;
+    pt.processId = processId;
+    pt.processName = name;
+    pt.processMemorySize = memSize;
+    pt.numPages = frameSize > 0 ? (memSize + static_cast<uint32_t>(frameSize) - 1) / static_cast<uint32_t>(frameSize) : 0;
+    pt.entries.resize(pt.numPages);
+    
+    pageTables[processId] = pt;
+    nameToId[name] = processId;
+}
+
+void MemoryManager::accessPage(int processId, uint32_t pageIndex) {
+    std::lock_guard<std::mutex> lock(mtx);
+    accessPageInternal(processId, pageIndex);
+}
+
+void MemoryManager::accessPageInternal(int processId, uint32_t pageIndex) {
+    auto it = pageTables.find(processId);
+    if (it == pageTables.end()) return;
+    if (pageIndex >= it->second.entries.size()) return;
+    
+    if (it->second.entries[pageIndex].valid) {
+        return; // Already in memory
     }
-  }
+    
+    // Page fault
+    int targetFrame = findFreeFrame();
+    if (targetFrame == -1) {
+        targetFrame = selectVictimFrame();
+        if (targetFrame != -1) {
+            pageOut(targetFrame);
+        }
+    }
+    
+    if (targetFrame != -1) {
+        pageIn(processId, pageIndex, targetFrame);
+    }
+}
+
+uint16_t MemoryManager::readMemory(int processId, uint32_t address) {
+    std::lock_guard<std::mutex> lock(mtx);
+    if (!isValidAddressInternal(processId, address) || !isValidAddressInternal(processId, address + 1)) {
+        return 0;
+    }
+    
+    uint32_t pageIndex1 = static_cast<uint32_t>(address / frameSize);
+    uint32_t offset1 = static_cast<uint32_t>(address % frameSize);
+    
+    accessPageInternal(processId, pageIndex1);
+    int frameIndex1 = pageTables[processId].entries[pageIndex1].frameIndex;
+    
+    if (offset1 + 1 < frameSize) {
+        uint8_t byte0 = frameTable[frameIndex1].data[offset1];
+        uint8_t byte1 = frameTable[frameIndex1].data[offset1 + 1];
+        return static_cast<uint16_t>(byte0) | (static_cast<uint16_t>(byte1) << 8);
+    } else {
+        uint8_t byte0 = frameTable[frameIndex1].data[offset1];
+        
+        uint32_t pageIndex2 = static_cast<uint32_t>((address + 1) / frameSize);
+        uint32_t offset2 = static_cast<uint32_t>((address + 1) % frameSize);
+        accessPageInternal(processId, pageIndex2);
+        
+        int frameIndex2 = pageTables[processId].entries[pageIndex2].frameIndex;
+        uint8_t byte1 = frameTable[frameIndex2].data[offset2];
+        return static_cast<uint16_t>(byte0) | (static_cast<uint16_t>(byte1) << 8);
+    }
+}
+
+void MemoryManager::writeMemory(int processId, uint32_t address, uint16_t value) {
+    std::lock_guard<std::mutex> lock(mtx);
+    if (!isValidAddressInternal(processId, address) || !isValidAddressInternal(processId, address + 1)) {
+        return;
+    }
+    
+    uint32_t pageIndex1 = static_cast<uint32_t>(address / frameSize);
+    uint32_t offset1 = static_cast<uint32_t>(address % frameSize);
+    
+    uint8_t byte0 = static_cast<uint8_t>(value & 0xFF);
+    uint8_t byte1 = static_cast<uint8_t>((value >> 8) & 0xFF);
+    
+    if (offset1 + 1 < frameSize) {
+        accessPageInternal(processId, pageIndex1);
+        int frameIndex = pageTables[processId].entries[pageIndex1].frameIndex;
+        frameTable[frameIndex].data[offset1] = byte0;
+        frameTable[frameIndex].data[offset1 + 1] = byte1;
+        frameTable[frameIndex].dirty = true;
+    } else {
+        accessPageInternal(processId, pageIndex1);
+        int frameIndex1 = pageTables[processId].entries[pageIndex1].frameIndex;
+        frameTable[frameIndex1].data[offset1] = byte0;
+        frameTable[frameIndex1].dirty = true;
+        
+        uint32_t pageIndex2 = static_cast<uint32_t>((address + 1) / frameSize);
+        uint32_t offset2 = static_cast<uint32_t>((address + 1) % frameSize);
+        accessPageInternal(processId, pageIndex2);
+        int frameIndex2 = pageTables[processId].entries[pageIndex2].frameIndex;
+        frameTable[frameIndex2].data[offset2] = byte1;
+        frameTable[frameIndex2].dirty = true;
+    }
+}
+
+bool MemoryManager::isValidAddress(int processId, uint32_t address) const {
+    std::lock_guard<std::mutex> lock(mtx);
+    return isValidAddressInternal(processId, address);
+}
+
+bool MemoryManager::isValidAddressInternal(int processId, uint32_t address) const {
+    auto it = pageTables.find(processId);
+    if (it == pageTables.end()) return false;
+    return address < it->second.processMemorySize;
+}
+
+void MemoryManager::releaseProcess(int processId) {
+    std::lock_guard<std::mutex> lock(mtx);
+    releaseProcessInternal(processId);
+}
+
+void MemoryManager::releaseProcessInternal(int processId) {
+    auto it = pageTables.find(processId);
+    if (it == pageTables.end()) return;
+    
+    for (size_t i = 0; i < frameTable.size(); ++i) {
+        if (frameTable[i].occupied && frameTable[i].ownerProcessId == processId) {
+            frameTable[i].occupied = false;
+            frameTable[i].ownerProcessId = -1;
+            frameTable[i].dirty = false;
+        }
+    }
+    
+    // Rebuild FIFO queue excluding this process's frames
+    std::queue<int> newFifo;
+    while (!fifoQueue.empty()) {
+        int frameIdx = fifoQueue.front();
+        fifoQueue.pop();
+        if (frameTable[frameIdx].occupied) {
+            newFifo.push(frameIdx);
+        }
+    }
+    fifoQueue = std::move(newFifo);
+    
+    nameToId.erase(it->second.processName);
+    pageTables.erase(it);
+    
+    BackingStore::get().removeProcess(processId);
+}
+
+// Backward-compatible allocate — registers process for demand paging
+bool MemoryManager::allocate(const std::string& processName, size_t size) {
+    std::lock_guard<std::mutex> lock(mtx);
+    if (nameToId.find(processName) != nameToId.end()) {
+        return true; // Already registered
+    }
+    // Generate a synthetic ID for backward-compat callers
+    static int nextId = 10000;
+    int pid = nextId++;
+    
+    registerProcessInternal(pid, processName, size == 0 ? static_cast<uint32_t>(defaultProcSize) : static_cast<uint32_t>(size));
+    return true;
+}
+
+// Backward-compatible release — finds process by name
+void MemoryManager::release(const std::string& processName) {
+    std::lock_guard<std::mutex> lock(mtx);
+    auto it = nameToId.find(processName);
+    if (it != nameToId.end()) {
+        releaseProcessInternal(it->second);
+    }
 }
 
 size_t MemoryManager::getTotalExternalFragmentation() {
-  std::lock_guard<std::mutex> lock(mtx);
-  if (frameSize == 0)
-    return 0;
-
-  bool hasAllocated = false;
-  for (const auto &owner : frames) {
-    if (!owner.empty()) {
-      hasAllocated = true;
-      break;
-    }
-  }
-
-  // Gaps only count if there is at least one active allocation in memory
-  if (!hasAllocated)
-    return 0;
-
-  size_t fragmentation = 0;
-  size_t contiguousFree = 0;
-
-  for (const auto &owner : frames) {
-    if (owner.empty()) {
-      contiguousFree++;
-    } else {
-      if (contiguousFree > 0) {
-        fragmentation += contiguousFree * frameSize;
-        contiguousFree = 0;
-      }
-    }
-  }
-
-  if (contiguousFree > 0) {
-    fragmentation += contiguousFree * frameSize;
-  }
-
-  return fragmentation;
+    return 0; // No external fragmentation with paging
 }
 
 std::string MemoryManager::visualize() {
-  std::lock_guard<std::mutex> lock(mtx);
-  if (frameSize == 0 || frames.empty())
-    return "";
+    std::lock_guard<std::mutex> lock(mtx);
 
-  // 1. Group frames into contiguous blocks
-  std::vector<MemBlock> blocks;
-  std::string currentOwner = "";
-  size_t startIdx = 0;
-  size_t count = 0;
-
-  for (size_t i = 0; i < frames.size(); ++i) {
-    if (frames[i] != currentOwner) {
-      if (!currentOwner.empty() && count > 0) {
-        blocks.push_back(
-            {currentOwner, startIdx * frameSize, count * frameSize});
-      }
-      currentOwner = frames[i];
-      startIdx = i;
-      count = 0;
-    }
-    if (!currentOwner.empty()) {
-      count++;
-    }
-  }
-  if (!currentOwner.empty() && count > 0) {
-    blocks.push_back({currentOwner, startIdx * frameSize, count * frameSize});
-  }
-
-  // 2. Collect and sort all unique boundary addresses
-  std::vector<size_t> boundaries;
-  boundaries.push_back(totalMemory);
-  for (const auto &block : blocks) {
-    boundaries.push_back(block.startAddr);
-    boundaries.push_back(block.startAddr + block.size);
-  }
-  boundaries.push_back(0);
-
-  std::sort(boundaries.begin(), boundaries.end(), std::greater<size_t>());
-  boundaries.erase(std::unique(boundaries.begin(), boundaries.end()),
-                   boundaries.end());
-
-  // 3. Generate top-down visualization
-  std::ostringstream ss;
-  ss << "----end = " << totalMemory << "\n";
-
-  for (size_t i = 0; i < boundaries.size(); ++i) {
-    size_t addr = boundaries[i];
-    if (addr == 0) {
-      ss << "---start = 0\n";
-    } else {
-      if (addr != totalMemory) {
-        ss << addr << "\n";
-      }
-
-      size_t nextAddr = boundaries[i + 1];
-      std::string occupiedBy = "";
-      for (const auto &block : blocks) {
-        if (block.startAddr == nextAddr &&
-            (block.startAddr + block.size) == addr) {
-          occupiedBy = block.processName;
-          break;
+    // Collect process memory blocks for the old-style visualization
+    std::unordered_map<std::string, std::pair<size_t, size_t>> processFrames; // name -> (minFrame, count)
+    for (size_t i = 0; i < frameTable.size(); ++i) {
+        if (frameTable[i].occupied) {
+            auto ptIt = pageTables.find(frameTable[i].ownerProcessId);
+            std::string name = ptIt != pageTables.end() ? ptIt->second.processName : "Unknown";
+            auto& pf = processFrames[name];
+            if (processFrames.count(name) == 1 && pf.second == 0) {
+                pf.first = i;
+            }
+            pf.second++;
         }
-      }
-
-      if (!occupiedBy.empty()) {
-        ss << "\n" << occupiedBy << "\n\n";
-      } else {
-        ss << "\n";
-        if (nextAddr > 0) {
-          ss << "\n";
-        }
-      }
     }
-  }
 
-  return ss.str();
+    std::ostringstream ss;
+    ss << "----end = " << totalMemory << "\n";
+
+    // Build a simplified memory map (show contiguous blocks per process)
+    std::string currentOwner;
+    size_t blockStart = 0;
+    size_t blockCount = 0;
+
+    struct Block {
+        std::string name;
+        size_t startAddr;
+        size_t endAddr;
+    };
+    std::vector<Block> blocks;
+
+    for (size_t i = 0; i < frameTable.size(); ++i) {
+        std::string owner;
+        if (frameTable[i].occupied) {
+            auto ptIt = pageTables.find(frameTable[i].ownerProcessId);
+            owner = ptIt != pageTables.end() ? ptIt->second.processName : "";
+        }
+
+        if (owner != currentOwner) {
+            if (!currentOwner.empty() && blockCount > 0) {
+                blocks.push_back({currentOwner, blockStart * frameSize, (blockStart + blockCount) * frameSize});
+            }
+            currentOwner = owner;
+            blockStart = i;
+            blockCount = 0;
+        }
+        if (!owner.empty()) {
+            blockCount++;
+        } else {
+            currentOwner.clear();
+            blockCount = 0;
+        }
+    }
+    if (!currentOwner.empty() && blockCount > 0) {
+        blocks.push_back({currentOwner, blockStart * frameSize, (blockStart + blockCount) * frameSize});
+    }
+
+    // Print blocks top-down (high to low addresses)
+    for (int i = static_cast<int>(blocks.size()) - 1; i >= 0; --i) {
+        ss << blocks[i].endAddr << "\n\n" << blocks[i].name << "\n\n" << blocks[i].startAddr << "\n";
+    }
+
+    ss << "---start = 0\n";
+    return ss.str();
 }
 
 size_t MemoryManager::getProcessCount() {
-  std::lock_guard<std::mutex> lock(mtx);
-  size_t count = 0;
-  std::string lastOwner = "";
-  for (const auto &owner : frames) {
-    if (owner != lastOwner) {
-      if (!owner.empty()) {
-        count++;
-      }
-      lastOwner = owner;
-    }
-  }
-  return count;
+    std::lock_guard<std::mutex> lock(mtx);
+    return pageTables.size();
 }
 
 size_t MemoryManager::getTotalFreeMemory() {
-  std::lock_guard<std::mutex> lock(mtx);
-  size_t freeFrames = 0;
-  for (const auto &owner : frames) {
-    if (owner.empty()) {
-      freeFrames++;
+    std::lock_guard<std::mutex> lock(mtx);
+    size_t freeFrames = 0;
+    for (const auto& frame : frameTable) {
+        if (!frame.occupied) {
+            freeFrames++;
+        }
     }
-  }
-  return freeFrames * frameSize;
+    return freeFrames * frameSize;
 }
 
 std::vector<MemBlock> MemoryManager::getProcessAddresses() {
-  std::lock_guard<std::mutex> lock(mtx);
-  std::vector<MemBlock> blocks;
-  if (frameSize == 0)
+    std::lock_guard<std::mutex> lock(mtx);
+    std::vector<MemBlock> blocks;
+    for (const auto& pair : pageTables) {
+        size_t memSize = pair.second.numPages * frameSize;
+        if (memSize > 0) {
+            blocks.push_back({pair.second.processName, 0, memSize});
+        }
+    }
     return blocks;
+}
 
-  std::string currentOwner = "";
-  size_t startIdx = 0;
-  size_t count = 0;
+uint64_t MemoryManager::getPagedInCount() const {
+    std::lock_guard<std::mutex> lock(mtx);
+    return pagedInCount;
+}
 
-  for (size_t i = 0; i < frames.size(); ++i) {
-    if (frames[i] != currentOwner) {
-      if (!currentOwner.empty() && count > 0) {
-        blocks.push_back(
-            {currentOwner, startIdx * frameSize, count * frameSize});
-      }
-      currentOwner = frames[i];
-      startIdx = i;
-      count = 0;
-    }
-    if (!currentOwner.empty()) {
-      count++;
-    }
-  }
-
-  if (!currentOwner.empty() && count > 0) {
-    blocks.push_back({currentOwner, startIdx * frameSize, count * frameSize});
-  }
-
-  return blocks;
+uint64_t MemoryManager::getPagedOutCount() const {
+    std::lock_guard<std::mutex> lock(mtx);
+    return pagedOutCount;
 }

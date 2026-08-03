@@ -51,6 +51,7 @@ public:
   uint64_t getTotalActiveTicks() const;
   uint64_t getTotalIdleTicks() const;
   uint64_t getTotalCpuTicks() const;
+  double getCpuUtilization();
   CoreStats& getCoreStats(int coreId);
 
 private:

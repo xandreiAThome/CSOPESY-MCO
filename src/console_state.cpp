@@ -85,6 +85,13 @@ void UninitializedState::handle(Console &console,
       std::cout << "Maximum Instructions: " << Globals::get().maxIns << '\n';
       std::cout << "Delay Per Execution: " << Globals::get().delayPerExec
                 << '\n';
+      std::cout << "Max Overall Memory: " << Globals::get().maxOverallMem
+                << '\n';
+      std::cout << "Memory Per Frame: " << Globals::get().memPerFrame << '\n';
+      std::cout << "Min Memory Per Process: " << Globals::get().minMemPerProc
+                << '\n';
+      std::cout << "Max Memory Per Process: " << Globals::get().maxMemPerProc
+                << '\n';
     } else {
       std::cout << "Errors found in config.txt \n";
     }
@@ -222,10 +229,8 @@ void MainMenuState::handle(Console &console, const ParsedCommand &command) {
     std::cout << "Idle cpu ticks    : " << gs.getTotalIdleTicks() << "\n";
     std::cout << "Active cpu ticks  : " << gs.getTotalActiveTicks() << "\n";
     std::cout << "Total cpu ticks   : " << gs.getTotalCpuTicks() << "\n";
-    std::cout << "Num paged in      : 0\n"; // TODO: Wire to MemoryManager
-                                            // paging stats
-    std::cout << "Num paged out     : 0\n"; // TODO: Wire to MemoryManager
-                                            // paging stats
+    std::cout << "Num paged in      : " << mm.getPagedInCount() << "\n";
+    std::cout << "Num paged out     : " << mm.getPagedOutCount() << "\n";
     return;
   }
 
@@ -242,10 +247,7 @@ void MainMenuState::handle(Console &console, const ParsedCommand &command) {
     ts << std::put_time(std::localtime(&t), "%m/%d/%Y %I:%M:%S%p");
 
     auto &gs = GlobalScheduler::get();
-    uint64_t active = gs.getTotalActiveTicks();
-    uint64_t total = gs.getTotalCpuTicks();
-    double cpuUtil =
-        total > 0 ? (static_cast<double>(active) / total) * 100.0 : 0.0;
+    double cpuUtil = gs.getCpuUtilization();
 
     std::cout << "----------------------------------------------\n";
     std::cout << "| PROCESS-SMI V01.00 " << ts.str() << " |\n";

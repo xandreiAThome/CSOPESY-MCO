@@ -14,19 +14,15 @@ void WriteCommand::execute(Process& process) {
     hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
     std::string hexAddrStr = hexStream.str();
 
-    uint32_t maxMem = process.getMemorySize();
-    if (maxMem == 0) {
-        maxMem = Globals::get().minMemPerProc;
-    }
-
     // Boundary check for access violation
-    if (memoryAddress >= maxMem) {
+    if (!MemoryManager::get().isValidAddress(process.getId(), memoryAddress)) {
         process.setAccessViolation(hexAddrStr);
         process.addLog("Memory access violation at address " + hexAddrStr);
         return;
     }
 
     uint16_t val = valueOp.resolve(process);
+    MemoryManager::get().writeMemory(process.getId(), memoryAddress, val);
 
     process.addLog("WRITE " + hexAddrStr + " " + std::to_string(val));
 }

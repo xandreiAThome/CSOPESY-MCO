@@ -14,20 +14,15 @@ void ReadCommand::execute(Process& process) {
     hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
     std::string hexAddrStr = hexStream.str();
 
-    uint32_t maxMem = process.getMemorySize();
-    if (maxMem == 0) {
-        maxMem = Globals::get().minMemPerProc;
-    }
-
     // Boundary check for access violation
-    if (memoryAddress >= maxMem) {
+    if (!MemoryManager::get().isValidAddress(process.getId(), memoryAddress)) {
         process.setAccessViolation(hexAddrStr);
         process.addLog("Memory access violation at address " + hexAddrStr);
         return;
     }
 
-    // Read uint16 value from memory (defaults to 0 if uninitialized)
-    uint16_t val = 0;
+    // Read uint16 value from memory
+    uint16_t val = MemoryManager::get().readMemory(process.getId(), memoryAddress);
     process.setVariable(varName, val);
 
     process.addLog("READ " + varName + " " + hexAddrStr + " -> value: " + std::to_string(val));

@@ -19,19 +19,10 @@ void CoreWorker::run() {
       continue;
     }
 
-    // Attempt memory allocation before executing
-    // Use process's own memory size, fall back to minMemPerProc
+    // Register process page table (demand paging — no frames allocated upfront)
     size_t procMem = process->getMemorySize();
     if (procMem == 0) procMem = Globals::get().minMemPerProc;
-    bool allocated = MemoryManager::get().allocate(
-        process->getName(), procMem);
-
-    if (!allocated) {
-      // Memory full — put process back at end of ready queue
-      GlobalScheduler::get().requeueProcess(process, coreId);
-      sleep(1);   // avoid busy-spin while memory is full
-      continue;
-    }
+    MemoryManager::get().registerProcess(process->getId(), process->getName(), procMem);
 
     executeProcess(process);
   }
@@ -56,7 +47,29 @@ void CoreWorker::executeProcess(std::shared_ptr<Process> process) {
   unsigned long long burstStartTick = Globals::get().cpuCycles.load();
 
   while (!process->hasFinished() && isRunning() && Globals::get().running) {
+    // Demand paging: ensure the current instruction's page is in memory
+    uint32_t currentInstr = static_cast<uint32_t>(process->getExecutedInstructions());
+    uint32_t pageIndex = (currentInstr * 2) / static_cast<uint32_t>(Globals::get().memPerFrame);
+    if (pageIndex < process->getNumPages()) {
+      MemoryManager::get().accessPage(process->getId(), pageIndex);
+    }
+
+    // Check for access violation (set by READ/WRITE commands)
+    if (process->hasAccessViolation()) {
+      process->setCpuCore(Process::CORE_FINISHED);
+      GlobalScheduler::get().markFinished(process);
+      return;
+    }
+
     process->executeInstruction();
+
+    // Check if instruction caused an access violation
+    if (process->hasAccessViolation()) {
+      process->setCpuCore(Process::CORE_FINISHED);
+      GlobalScheduler::get().markFinished(process);
+      return;
+    }
+
     GlobalScheduler::get().getCoreStats(coreId).activeTicks.fetch_add(1);
 
     if (process->getState() == Process::WAITING) {
