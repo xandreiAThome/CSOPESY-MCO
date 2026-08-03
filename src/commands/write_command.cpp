@@ -14,9 +14,6 @@ void WriteCommand::execute(Process& process) {
     hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
     std::string hexAddrStr = hexStream.str();
 
-    if (valueOp.isVar()) {
-        MemoryManager::get().accessPage(process.getId(), 0);    // access page 0 (symbol table)
-    }
 
     // Boundary check for access violation
     if (!MemoryManager::get().isValidAddress(process.getId(), memoryAddress)) {
@@ -26,7 +23,8 @@ void WriteCommand::execute(Process& process) {
     }
 
     uint16_t val = valueOp.resolve(process);
-    MemoryManager::get().writeMemory(process.getId(), memoryAddress, val);
+    bool varVal = valueOp.isVar();  // Check if operand is variable
+    MemoryManager::get().writeMemory(process.getId(), memoryAddress, val, varVal);
 
     process.addLog("WRITE " + hexAddrStr + " " + std::to_string(val));
 }

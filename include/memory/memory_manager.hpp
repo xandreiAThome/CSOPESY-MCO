@@ -54,7 +54,7 @@ public:
     void registerProcess(int processId, const std::string& name, uint32_t memSize);
     void accessPage(int processId, uint32_t pageIndex);
     uint16_t readMemory(int processId, uint32_t address);
-    void writeMemory(int processId, uint32_t address, uint16_t value);
+    void writeMemory(int processId, uint32_t address, uint16_t value, bool varVal = false);
     bool isValidAddress(int processId, uint32_t address) const;
     void releaseProcess(int processId);
 

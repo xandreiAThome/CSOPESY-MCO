@@ -172,6 +172,7 @@ uint16_t MemoryManager::readMemory(int processId, uint32_t address) {
     uint32_t pageIndex1 = static_cast<uint32_t>(address / frameSize);
     uint32_t offset1 = static_cast<uint32_t>(address % frameSize);
     
+    accessPageInternal(processId, 0); // load symbol table page
     accessPageInternal(processId, pageIndex1);
     int frameIndex1 = pageTables[processId].entries[pageIndex1].frameIndex;
     
@@ -192,7 +193,7 @@ uint16_t MemoryManager::readMemory(int processId, uint32_t address) {
     }
 }
 
-void MemoryManager::writeMemory(int processId, uint32_t address, uint16_t value) {
+void MemoryManager::writeMemory(int processId, uint32_t address, uint16_t value, bool varVal) {
     std::lock_guard<std::mutex> lock(mtx);
     if (!isValidAddressInternal(processId, address) || !isValidAddressInternal(processId, address + 1)) {
         return;
@@ -204,6 +205,10 @@ void MemoryManager::writeMemory(int processId, uint32_t address, uint16_t value)
     uint8_t byte0 = static_cast<uint8_t>(value & 0xFF);
     uint8_t byte1 = static_cast<uint8_t>((value >> 8) & 0xFF);
     
+    if (varVal) {   // load symbol table page if value comes from variable
+        accessPageInternal(processId, 0);
+    }
+
     if (offset1 + 1 < frameSize) {
         accessPageInternal(processId, pageIndex1);
         int frameIndex = pageTables[processId].entries[pageIndex1].frameIndex;
