@@ -31,3 +31,7 @@ std::string Operand::toLogString(Process& process) const {
 
     return std::to_string(literalValue);
 }
+
+bool Operand::isVar() const {
+    return isVariable;
+}

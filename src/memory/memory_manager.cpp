@@ -132,6 +132,7 @@ void MemoryManager::accessPage(int processId, uint32_t pageIndex) {
 }
 
 void MemoryManager::accessPageInternal(int processId, uint32_t pageIndex) {
+  //  std::cout << "accessed page: " << pageIndex << "| process: " << processId << "\n";
     auto it = pageTables.find(processId);
     if (it == pageTables.end()) return;
     if (pageIndex >= it->second.entries.size()) return;
@@ -140,18 +141,26 @@ void MemoryManager::accessPageInternal(int processId, uint32_t pageIndex) {
         return; // Already in memory
     }
     
-    // Page fault
+    
     int targetFrame = findFreeFrame();
-    if (targetFrame == -1) {
+
+    // Page fault
+    while (targetFrame == -1) { // ensure target frame is found before proceeding.
         targetFrame = selectVictimFrame();
+
         if (targetFrame != -1) {
             pageOut(targetFrame);
+            break;
         }
+
+        targetFrame = findFreeFrame();
     }
     
     if (targetFrame != -1) {
         pageIn(processId, pageIndex, targetFrame);
     }
+    
+
 }
 
 uint16_t MemoryManager::readMemory(int processId, uint32_t address) {

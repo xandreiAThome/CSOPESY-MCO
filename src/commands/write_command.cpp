@@ -14,6 +14,10 @@ void WriteCommand::execute(Process& process) {
     hexStream << "0x" << std::hex << std::uppercase << memoryAddress;
     std::string hexAddrStr = hexStream.str();
 
+    if (valueOp.isVar()) {
+        MemoryManager::get().accessPage(process.getId(), 0);    // access page 0 (symbol table)
+    }
+
     // Boundary check for access violation
     if (!MemoryManager::get().isValidAddress(process.getId(), memoryAddress)) {
         process.setAccessViolation(hexAddrStr);

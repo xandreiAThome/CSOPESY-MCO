@@ -12,6 +12,7 @@ public:
 
     uint16_t resolve(Process& process) const;
     std::string toLogString(Process& process) const;
+    bool isVar() const;
 
 private:
     Operand(bool isVariable, const std::string& variableName, uint16_t literalValue);

@@ -1,5 +1,6 @@
 #include "commands/print_command.hpp"
 #include "scheduler/process.hpp"
+#include "memory/memory_manager.hpp"
 
 #include <ctime>
 #include <iomanip>
@@ -41,6 +42,7 @@ void PrintCommand::execute(Process& process) {
         outputMessage = message;
 
         if (hasVariable) {
+            MemoryManager::get().accessPage(process.getId(), 0);    // access page 0 (symbol table)
             outputMessage += std::to_string(process.getVariable(variableName));
         }
     }

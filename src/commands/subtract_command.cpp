@@ -1,5 +1,6 @@
 #include "commands/subtract_command.hpp"
 #include "scheduler/process.hpp"
+#include "memory/memory_manager.hpp"
 
 SubtractCommand::SubtractCommand(
     const std::string& destinationVariable,
@@ -11,6 +12,8 @@ rightOperand(rightOperand) {
 }
 
 void SubtractCommand::execute(Process& process) {
+    MemoryManager::get().accessPage(process.getId(), 0);    // access page 0 (symbol table)
+
     std::string leftLog = leftOperand.toLogString(process);
     std::string rightLog = rightOperand.toLogString(process);
 

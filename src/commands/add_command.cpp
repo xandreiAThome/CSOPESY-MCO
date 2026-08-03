@@ -1,5 +1,6 @@
 #include "commands/add_command.hpp"
 #include "scheduler/process.hpp"
+#include "memory/memory_manager.hpp"
 #include <limits>
 #include <cstdint>
 
@@ -14,6 +15,8 @@ AddCommand::AddCommand(
 }
 
 void AddCommand::execute(Process& process) {
+    MemoryManager::get().accessPage(process.getId(), 0); // access page 0 (symbol table)
+
     std::string leftLog = leftOperand.toLogString(process);
     std::string rightLog = rightOperand.toLogString(process);
 
