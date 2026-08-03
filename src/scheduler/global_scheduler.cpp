@@ -159,7 +159,10 @@ std::string GlobalScheduler::buildProcessReport() {
   out << "Running:\n";
 
   for (const auto &pair : runningProcesses) {
-    writeProcessInfo(out, pair.second);
+      if (pair.second->getCpuCore() != Process::CORE_UNASSIGNED &&
+          pair.second->getCpuCore() != Process::CORE_FINISHED) {
+          writeProcessInfo(out, pair.second);
+      }
   }
 
   out << "\nFinished:\n";
