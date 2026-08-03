@@ -1,5 +1,6 @@
 #include "globals.hpp"
 #include "memory/memory_manager.hpp"
+#include "memory/backing_store.hpp"
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -107,19 +108,22 @@ bool Globals::init() {
   }
 
   // Validation
-  const unsigned long long MAX_VALUE = 1ULL << 32; // 2^32
+  const long long MAX_VAL = 1LL << 32; // 2^32
 
-  if (numCpu < 1 || numCpu > 128 || quantumCycles < 1 ||
-      quantumCycles > MAX_VALUE || batchProcessFreq < 1 ||
-      batchProcessFreq > MAX_VALUE || minIns < 1 || minIns > MAX_VALUE ||
-      maxIns < 1 || maxIns > MAX_VALUE || minIns > maxIns || delayPerExec < 0 ||
-      delayPerExec > MAX_VALUE || maxOverallMem == 0 || memPerFrame == 0 ||
+  bool isRR = (scheduler == SchedulerType::RR);
+
+  if (numCpu < 1 || numCpu > 128 || (isRR && quantumCycles < 1) ||
+      quantumCycles > MAX_VAL || batchProcessFreq < 1 ||
+      batchProcessFreq > MAX_VAL || minIns < 1 || minIns > MAX_VAL ||
+      maxIns < 1 || maxIns > MAX_VAL || minIns > maxIns || delayPerExec < 0 ||
+      delayPerExec > MAX_VAL || maxOverallMem == 0 || memPerFrame == 0 ||
       minMemPerProc == 0 || maxMemPerProc == 0 || minMemPerProc > maxMemPerProc) {
     std::cout << "Invalid settings values in config.txt\n";
     return false;
   }
 
   MemoryManager::get().init(maxOverallMem, memPerFrame, minMemPerProc);
+  BackingStore::get().initialize();
 
   return true;
 }
