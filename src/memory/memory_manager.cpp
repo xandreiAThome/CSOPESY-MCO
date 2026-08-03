@@ -374,10 +374,17 @@ size_t MemoryManager::getTotalFreeMemory() {
 std::vector<MemBlock> MemoryManager::getProcessAddresses() {
     std::lock_guard<std::mutex> lock(mtx);
     std::vector<MemBlock> blocks;
+    
     for (const auto& pair : pageTables) {
-        size_t memSize = pair.second.numPages * frameSize;
+        size_t memSize = 0;
+        for (const auto& entry : pair.second.entries) {
+            if (entry.valid) {
+                memSize += frameSize;
+            }
+        }
+
         if (memSize > 0) {
-            blocks.push_back({pair.second.processName, 0, memSize});
+            blocks.push_back({ pair.second.processName, 0, memSize });
         }
     }
     return blocks;
