@@ -12,10 +12,6 @@ void DeclareCommand::execute(Process& process) {
 
     process.setVariable(varName, value);
 
-    uint32_t address = process.getVarAddress(varName);
-
-    MemoryManager::get().writeMemory(process.getId(), address, value, true);
-
     process.addLog(
         varName + " is declared as " + std::to_string(value)
     );

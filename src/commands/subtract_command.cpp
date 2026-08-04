@@ -24,9 +24,6 @@ void SubtractCommand::execute(Process& process) {
     }
 
     process.setVariable(destinationVariable, static_cast<uint16_t>(result));
-    uint32_t address = process.getVarAddress(destinationVariable);
-
-    MemoryManager::get().writeMemory(process.getId(), address, result, true);
 
     process.addLog(
         destinationVariable + " = " +

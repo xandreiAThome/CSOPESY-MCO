@@ -1,4 +1,5 @@
 #include "scheduler/process.hpp"
+#include "memory/memory_manager.hpp"
 #include "globals.hpp"
 #include <chrono>
 #include <ctime>
@@ -120,6 +121,8 @@ void Process::setVariable(const std::string& name, uint16_t value) {
 
     varAddresses[name] = address;
     variables[name] = value;
+
+    MemoryManager::get().writeMemory(getId(), address, value, true);
 }
 
 
