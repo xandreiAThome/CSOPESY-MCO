@@ -54,9 +54,10 @@ void CoreWorker::executeProcess(std::shared_ptr<Process> process) {
       MemoryManager::get().accessPage(process->getId(), pageIndex);
     }
 
-    // Insufficient physical memory check:
-    // If process memory exceeds total physical RAM, memory manager cannot satisfy execution, causing process to stall in WAITING state.
-    if (process->getMemorySize() > Globals::get().maxOverallMem) {
+    // Insufficient physical memory deadlock check:
+    // When RAM is completely full (0 free bytes) and required process memory exceeds physical memory,
+    // memory manager cannot satisfy execution, stalling process in WAITING state.
+    if (MemoryManager::get().getTotalFreeMemory() == 0 && process->getMemorySize() > Globals::get().maxOverallMem) {
       GlobalScheduler::get().markWaiting(process);
       waitForTicks(1);
       return;
