@@ -23,30 +23,40 @@ inline uint32_t randAddr(uint32_t max) {
 }
 
 // Random power of two from 2^6 to 2^16
-inline uint32_t randPowerOfTwo(uint32_t cap) {
-    constexpr uint32_t minValue = 1u << 6;   // 64
-    constexpr uint32_t maxValue = 1u << 16;  // 65536
+inline uint32_t randPowerOfTwo(uint32_t minCap, uint32_t maxCap) {
+    constexpr uint32_t absoluteMin = 1u << 6;   // 64
+    constexpr uint32_t absoluteMax = 1u << 16;  // 65536
 
-    if (cap < minValue) {
+    minCap = std::max(minCap, absoluteMin);
+    maxCap = std::min(maxCap, absoluteMax);
+
+    if (minCap > maxCap) {
         throw std::invalid_argument(
-            "randPowerOfTwo: cap must be at least 64"
+            "randPowerOfTwo: minCap must not exceed maxCap"
         );
     }
 
-    cap = std::min(cap, maxValue);
+    uint32_t minExponent = 6;
+    while ((1u << minExponent) < minCap) {
+        ++minExponent;
+    }
 
-    uint32_t maxExponent = 6;
+    uint32_t maxExponent = 16;
+    while ((1u << maxExponent) > maxCap) {
+        --maxExponent;
+    }
 
-    while (
-        maxExponent < 16 &&
-        (1u << (maxExponent + 1)) <= cap
-        )
-    {
-        ++maxExponent;
+    if (minExponent > maxExponent) {
+        throw std::invalid_argument(
+            "randPowerOfTwo: no power of two exists within the given range"
+        );
     }
 
     const uint32_t exponent =
-        std::uniform_int_distribution<uint32_t>{ 6, maxExponent }(threadRng());
+        std::uniform_int_distribution<uint32_t>{
+            minExponent,
+            maxExponent
+    }(threadRng());
 
     return 1u << exponent;
 }

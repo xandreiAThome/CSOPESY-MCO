@@ -306,7 +306,8 @@ void GlobalScheduler::run() {
         int maxIns = Globals::get().maxIns;
         int insCount = minIns + randInt(maxIns - minIns + 1);
 
-        uint32_t processSize = randPowerOfTwo(Globals::get().maxOverallMem);
+        uint32_t processSize = randPowerOfTwo(Globals::get().minMemPerProc, Globals::get().maxMemPerProc);
+       
 
         auto newProcess = ProcessFactory::createProcess(name, newPid, insCount, processSize);
  
