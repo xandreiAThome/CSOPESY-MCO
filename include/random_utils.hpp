@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <random>
 
 inline std::mt19937 &threadRng() {
@@ -22,34 +23,27 @@ inline uint32_t randAddr(uint32_t max) {
     }(threadRng()) * 2;
 }
 
-// Random power of two from 2^6 to 2^16
+// Random power of two within range [minCap, maxCap]
 inline uint32_t randPowerOfTwo(uint32_t minCap, uint32_t maxCap) {
-    constexpr uint32_t absoluteMin = 1u << 6;   // 64
-    constexpr uint32_t absoluteMax = 1u << 16;  // 65536
-
-    minCap = std::max(minCap, absoluteMin);
-    maxCap = std::min(maxCap, absoluteMax);
-
     if (minCap > maxCap) {
-        throw std::invalid_argument(
-            "randPowerOfTwo: minCap must not exceed maxCap"
-        );
+        std::swap(minCap, maxCap);
     }
 
-    uint32_t minExponent = 6;
-    while ((1u << minExponent) < minCap) {
+    if (minCap == 0) minCap = 1;
+    if (maxCap == 0) maxCap = 1;
+
+    uint32_t minExponent = 0;
+    while (minExponent < 31 && (1u << minExponent) < minCap) {
         ++minExponent;
     }
 
-    uint32_t maxExponent = 16;
-    while ((1u << maxExponent) > maxCap) {
+    uint32_t maxExponent = 31;
+    while (maxExponent > 0 && (1u << maxExponent) > maxCap) {
         --maxExponent;
     }
 
     if (minExponent > maxExponent) {
-        throw std::invalid_argument(
-            "randPowerOfTwo: no power of two exists within the given range"
-        );
+        minExponent = maxExponent;
     }
 
     const uint32_t exponent =
