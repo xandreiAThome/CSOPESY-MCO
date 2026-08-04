@@ -8,10 +8,14 @@ DeclareCommand::DeclareCommand(const std::string& varName, uint16_t value)
 }
 
 void DeclareCommand::execute(Process& process) {
-    MemoryManager::get().accessPage(process.getId(), 0);    // access page 0 (symbol table)
 
 
     process.setVariable(varName, value);
+
+    uint32_t address = process.getVarAddress(varName);
+
+    MemoryManager::get().writeMemory(process.getId(), address, value, true);
+
     process.addLog(
         varName + " is declared as " + std::to_string(value)
     );

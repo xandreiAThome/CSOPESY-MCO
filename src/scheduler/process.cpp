@@ -59,6 +59,18 @@ uint16_t Process::getVariable(const std::string& name) {
     return variables[name];
 }
 
+uint32_t Process::getVarAddress(const std::string& name) {
+    if (variables.find(name) == variables.end()) {
+        return 0;
+    }
+
+    return varAddresses[name];
+}
+
+size_t Process::getNumVars() const {
+    return variables.size();
+}
+
 Process::ProcessState Process::getState() const {
     return static_cast<ProcessState>(processState.load());
 }
@@ -90,12 +102,26 @@ void Process::setArrivalTime(unsigned long long newTime) {
 }
 
 void Process::setVariable(const std::string& name, uint16_t value) {
-    // Enforce 32-variable symbol table limit
-    if (variables.find(name) == variables.end() && variables.size() >= MAX_VARIABLES) {
-        return; // Silently ignore per spec
+    auto it = variables.find(name);
+
+    // Existing variable: update value without changing its address
+    if (it != variables.end()) {
+        it->second = value;
+        return;
     }
+
+    // New variable: enforce the 32-variable limit
+    if (variables.size() >= MAX_VARIABLES) {
+        return;
+    }
+
+    const uint32_t address =
+        static_cast<uint32_t>(variables.size() * sizeof(uint16_t));
+
+    varAddresses[name] = address;
     variables[name] = value;
 }
+
 
 void Process::addLog(const std::string& logMessage) {
     std::lock_guard<std::mutex> lock(logsMutex);

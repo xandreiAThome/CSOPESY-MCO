@@ -37,7 +37,11 @@ public:
     int getId() const;
     std::string getName() const;
     int getCpuCore() const;
+
     uint16_t getVariable(const std::string& name);
+    uint32_t getVarAddress(const std::string& name);
+    size_t getNumVars() const;
+
     ProcessState getState() const;
     unsigned long long getWakeUpTick() const;
     std::vector<std::string> getLogs() const;
@@ -56,7 +60,9 @@ public:
     void setState(ProcessState newState);
     void setCpuCore(int newCoreId);
     void setArrivalTime(unsigned long long newTime);
+
     void setVariable(const std::string& name, uint16_t value);
+
     void addLog(const std::string& logMessage);
     void sleep(uint8_t ticks);
     bool isReadyToWake() const;
@@ -71,7 +77,10 @@ private:
     std::atomic<int> processState;
     std::atomic<int> cpuCore{ -1 };
     unsigned long long arrivalTime;
+
     std::unordered_map<std::string, uint16_t> variables;
+    std::unordered_map<std::string, uint32_t> varAddresses;
+
     std::vector<std::string> logs;
     mutable std::mutex logsMutex;
     std::atomic<unsigned long long> wakeUpTick{ ~0ULL };

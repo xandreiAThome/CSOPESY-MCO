@@ -15,7 +15,6 @@ AddCommand::AddCommand(
 }
 
 void AddCommand::execute(Process& process) {
-    MemoryManager::get().accessPage(process.getId(), 0); // access page 0 (symbol table)
 
     std::string leftLog = leftOperand.toLogString(process);
     std::string rightLog = rightOperand.toLogString(process);
@@ -27,6 +26,10 @@ void AddCommand::execute(Process& process) {
     }
 
     process.setVariable(destinationVariable, static_cast<uint16_t>(result));
+
+    uint32_t address = process.getVarAddress(destinationVariable);
+
+    MemoryManager::get().writeMemory(process.getId(), address, result, true);
 
     process.addLog(
         destinationVariable + " = " +
