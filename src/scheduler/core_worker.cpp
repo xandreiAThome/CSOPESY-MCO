@@ -54,6 +54,14 @@ void CoreWorker::executeProcess(std::shared_ptr<Process> process) {
       MemoryManager::get().accessPage(process->getId(), pageIndex);
     }
 
+    // Insufficient physical memory check:
+    // If process memory exceeds total physical RAM, memory manager cannot satisfy execution, causing process to stall in WAITING state.
+    if (process->getMemorySize() > Globals::get().maxOverallMem) {
+      GlobalScheduler::get().markWaiting(process);
+      waitForTicks(1);
+      return;
+    }
+
     // Check for access violation (set by READ/WRITE commands)
     if (process->hasAccessViolation()) {
       process->setCpuCore(Process::CORE_FINISHED);

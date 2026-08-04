@@ -364,14 +364,12 @@ void GlobalScheduler::writeCpuStatus(std::ostream &out) {
   int coresAvailable = 0;
 
   for (int coreId = 0; coreId < numCores; coreId++) {
-    bool queueEmpty = scheduler->isQueueEmpty(coreId);
-
     bool hasRunningProcess = false;
 
     for (const auto &pair : runningProcesses) {
       auto process = pair.second;
 
-      if (process->getCpuCore() == coreId) {
+      if (process->getCpuCore() == coreId && process->getState() == static_cast<int>(Process::RUNNING)) {
         hasRunningProcess = true;
         break;
       }
@@ -502,10 +500,9 @@ double GlobalScheduler::getCpuUtilization() {
   std::lock_guard<std::mutex> lock(mutex);
   int coresUsed = 0;
   for (int coreId = 0; coreId < numCores; coreId++) {
-    bool queueEmpty = scheduler->isQueueEmpty(coreId);
     bool hasRunningProcess = false;
     for (const auto &pair : runningProcesses) {
-      if (pair.second->getCpuCore() == coreId) {
+      if (pair.second->getCpuCore() == coreId && pair.second->getState() == static_cast<int>(Process::RUNNING)) {
         hasRunningProcess = true;
         break;
       }
